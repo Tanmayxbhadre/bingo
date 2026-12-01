@@ -370,7 +370,11 @@ export function RoomPage() {
           <div className="flex flex-col pt-1">
             {/* Mobile Tab Segmented Controller */}
             <div className="flex lg:hidden items-center justify-center mb-2 px-2">
-              <div className="inline-flex bg-[#072b4d]/60 backdrop-blur-md p-1 rounded-2xl border-2 border-white/20 shadow-md">
+              <div
+                className="inline-flex bg-[#072b4d]/60 backdrop-blur-md p-1 rounded-2xl border-2 border-white/20 shadow-md"
+                role="tablist"
+                aria-label="Room view switcher"
+              >
                 <button
                   type="button"
                   onClick={() => setMobileTab('card')}
