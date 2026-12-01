@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-11-24
+
+### Added
+- **Arcade UI & Mobile Overhaul**: Tactile 3D beveled Bingo tiles, wax-seal dauber stamps, chunky 3D B-I-N-G-O toy blocks, single-row mobile HUD header, and live matchup scoreboard ribbon.
+- **In-Game Reaction Dock**: Persistent `EmojiReactionTray` during gameplay on mobile and desktop.
+- **Poki SDK v2 Integration**: Added official Poki SDK lifecycle hooks (`gameplayStart`, `gameplayStop`, commercial/rewarded break wrappers) and release guide.
+- **Custom Domain (`trybingo.me`)**: Configured canonical URLs, Open Graph metadata, `robots.txt`, and `sitemap.xml` for `trybingo.me`.
+
+### Fixed
+- Resolved deep-link room routing asset base path and added `ErrorBoundary` diagnostics.
+- Fixed missing `useEffect` import in `SkribblBingoCard.jsx`.
+
+---
+
 ## [1.3.0] - 2026-11-13
 
 ### Added
