@@ -35,6 +35,11 @@ export class BingoEngine {
     return cells;
   }
 
+  /**
+   * Validates that a 5x5 Bingo card has 25 unique numbers in the 1..25 range.
+   * @param {Array<{number: number}>} cells
+   * @returns {{valid: boolean, reason?: string}}
+   */
   static validateCard(cells) {
     if (!Array.isArray(cells) || cells.length !== GAME_CONFIG.TOTAL_CELLS) {
       return { valid: false, reason: 'Card must contain exactly 25 cells' };
