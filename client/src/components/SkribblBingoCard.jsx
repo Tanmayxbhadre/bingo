@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Sparkles, Check } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { sounds } from '../services/soundEffects.js';
@@ -13,8 +13,8 @@ export function SkribblBingoCard({
   completedLines = [],
 }) {
   const { roomState, callNumber, markNumber } = useGame();
-  const calledSet = new Set(calledNumbers);
-  const winningSet = new Set(winningCells);
+  const calledSet = useMemo(() => new Set(calledNumbers), [calledNumbers]);
+  const winningSet = useMemo(() => new Set(winningCells), [winningCells]);
   const isGameOver = roomState?.status === 'game_over' || Boolean(roomState?.winner);
 
   const handleCellClick = (cell) => {
