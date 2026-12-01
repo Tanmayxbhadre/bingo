@@ -30,6 +30,7 @@
 - **Mobile Haptic Feedback**: Physical vibration feedback when stamping numbers, receiving turn alerts, or winning.
 - **Social Sharing & Rich Link Previews**: 1200x630 OpenGraph cards, dynamic room meta tags, and 1-tap WhatsApp invitation sharing.
 - **Vibrant & Dynamic Background**: Smoothly panning diagonal comic polka-dot patterns, radiant ambient glow orbs, and floating 3D-illustrated glossy Bingo balls drifting across the viewport.
+- **Tactile Mobile Arcade HUD**: Single-row mobile header, segmented tab switcher, 3D beveled tiles with zero-delay tap response, live matchup scoreboard, and an in-game emoji reaction dock.
 - **Real-Time Multiplayer Lobby**:
   - 6-character room codes.
   - 1-click invite link copying.
