@@ -1,3 +1,4 @@
+/** Core game configuration constants shared across client and server. */
 export const GAME_CONFIG = {
   GRID_SIZE: 5,
   TOTAL_CELLS: 25,
@@ -12,6 +13,7 @@ export const GAME_CONFIG = {
   ROOM_CODE_LENGTH: 6,
 };
 
+/** Lifecycle states for a multiplayer Bingo room. */
 export const ROOM_STATUS = {
   LOBBY: 'LOBBY',
   PLAYING: 'PLAYING',
@@ -19,6 +21,7 @@ export const ROOM_STATUS = {
   GAME_OVER: 'GAME_OVER',
 };
 
+/** Canonical Socket.IO event names for client-server communication. */
 export const SOCKET_EVENTS = {
   // Connection / Room
   CREATE_ROOM: 'create_room',
