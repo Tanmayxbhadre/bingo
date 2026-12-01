@@ -28,5 +28,11 @@ The Bingo.io team takes security and player safety seriously. If you discover a 
 - **Triage & Assessment:** Within 5 business days.
 - **Fix & Patch Deployment:** Target resolution within 14 days, depending on severity.
 
+## Built-in Security Controls
+
+- **Authoritative Server State:** All 5×5 cards, turn progression, number calls, and win conditions are validated server-side in `server/src/game/Room.js`.
+- **Chat Rate Limiting:** WebSocket chat messages enforce a `500ms` cooldown (`GAME_CONFIG.CHAT_RATE_LIMIT_MS`) to prevent spam flooding.
+- **Room Isolation:** Players can only emit game actions within their bound room session token.
+
 Thank you for helping keep Bingo.io safe and fair for everyone!
 
