@@ -134,6 +134,7 @@ export function SkribblHeader() {
             onClick={toggleSound}
             className="p-1.5 sm:p-2 bg-white/20 hover:bg-white/30 rounded-xl text-white transition-all border border-white/30 cursor-pointer shadow-sm active:scale-95"
             title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+            aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
           >
             {isMuted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-300" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300" />}
           </button>
@@ -141,6 +142,7 @@ export function SkribblHeader() {
             onClick={handleLeave}
             className="flex items-center space-x-1 bg-rose-500 hover:bg-rose-600 text-white px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-black text-xs border-2 border-rose-700 shadow-sm transition-all active:scale-95 cursor-pointer"
             title="Leave Room"
+            aria-label="Leave Room"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Leave</span>
