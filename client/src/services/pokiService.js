@@ -1,5 +1,9 @@
 import { sounds } from './soundEffects.js';
 
+/**
+ * Wrapper around the global PokiSDK v2 lifecycle and ad break hooks.
+ * Safely no-ops when running outside the Poki portal environment.
+ */
 class PokiService {
   constructor() {
     this.isInitialized = false;
@@ -7,6 +11,7 @@ class PokiService {
     this.isPokiEnvironment = false;
   }
 
+  /** Initializes PokiSDK and signals loading completion. */
   init() {
     if (typeof window === 'undefined') return Promise.resolve();
 
