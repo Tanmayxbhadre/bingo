@@ -38,5 +38,6 @@ Thank you for your interest in contributing to **Bingo.io**! We welcome bug repo
 ## Code Standards
 - Keep components modular and reusable under `client/src/components/`.
 - Ensure authoritative game rules remain verified on the server in `server/src/game/`.
-- Preserve the colorful skribbl.io playful styling.
+- Preserve the colorful skribbl.io playful styling and `touch-action: manipulation` on interactive mobile controls.
+- Keep `shared/` constants and `BingoEngine` rules free of browser-only globals so they run identically in Node.js and Vite.
 
