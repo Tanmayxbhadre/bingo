@@ -1,7 +1,13 @@
 import { BingoEngine } from '../../../shared/game-rules/BingoEngine.js';
 import { GAME_CONFIG, ROOM_STATUS } from '../../../shared/constants/gameConstants.js';
 
+/** Authoritative multiplayer Bingo room state and turn manager. */
 export class Room {
+  /**
+   * @param {string} code - 6-character uppercase room code.
+   * @param {object} hostInfo - Host player connection metadata.
+   * @param {object} [options] - Room configuration overrides.
+   */
   constructor(code, hostInfo, options = {}) {
     this.code = code;
     this.status = ROOM_STATUS.LOBBY;
