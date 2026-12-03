@@ -32,6 +32,7 @@ This document specifies the Socket.IO event protocol connecting the React client
 
 | Event | Payload | Response Callback | Description |
 |---|---|---|---|
+| `update_profile` | `{ name, avatar, color }` | `{ success: boolean }` | Updates player display name, avatar ID, and theme color. |
 | `chat_message` | `{ text: string }` | `{ success: boolean }` | Sends sanitized message to room chat. |
 | `reaction_emoji` | `{ emoji: string }` | None | Spawns floating reaction bubble. |
 
