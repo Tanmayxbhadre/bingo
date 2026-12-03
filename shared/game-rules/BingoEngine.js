@@ -118,6 +118,11 @@ export class BingoEngine {
     return { marked: false, cellIndex: -1 };
   }
 
+  /**
+   * Evaluates all 12 line definitions on a card and returns completed lines and win state.
+   * @param {Array<{marked: boolean}>} card
+   * @returns {{completedLines: string[], completedCount: number, winningCellIndices: number[], isWinner: boolean}}
+   */
   static evaluateLines(card) {
     const lineDefs = this.getLineDefinitions();
     const completedLines = [];
