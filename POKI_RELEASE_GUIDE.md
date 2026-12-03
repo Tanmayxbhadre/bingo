@@ -53,11 +53,11 @@ Poki will ask for promotional graphics for their homepage shelf:
 ### Step 4: Poki QA Checklist
 
 Before approving a game, Poki's QA team checks:
-- [x] **No hard crashes or console errors**: Verified with Vitest tests and Vite production build.
+- [x] **No hard crashes or console errors**: Verified with Vitest tests (55+ cases) and Vite production build.
 - [x] **PokiSDK events hooked**: `init`, `gameLoadingFinished`, `gameplayStart`, `gameplayStop`, `commercialBreak`.
 - [x] **Sound muting**: All audio pauses during commercial breaks.
 - [x] **Instant playable mode**: "Play vs AI Bot (Solo Mode)" guarantees players never get stuck in empty lobbies.
-- [x] **Mobile and desktop responsive**: Tested on touch and keyboard.
+- [x] **Mobile and desktop responsive**: Tested on touch (`touch-action: manipulation`) and keyboard (`Space`/`Enter` stamp shortcut).
 
 ---
 
