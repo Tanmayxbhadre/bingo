@@ -5,7 +5,10 @@ export function SkribblLogo({ size = 'large' }) {
   const isLarge = size === 'large';
 
   return (
-    <div className="inline-flex flex-col items-center select-none cursor-pointer group">
+    <div
+      className="inline-flex flex-col items-center select-none cursor-pointer group"
+      aria-label="Bingo.io"
+    >
       <div
         className={`flex items-center space-x-1 sm:space-x-1.5 font-black tracking-wider transition-transform duration-200 group-hover:scale-105 ${
           isLarge ? 'text-5xl sm:text-7xl' : 'text-2xl sm:text-3.5xl'
