@@ -24,6 +24,7 @@ class SoundEffects {
     }
   }
 
+  /** Toggles global audio mute state and persists preference to localStorage. */
   toggleMute() {
     this.isMuted = !this.isMuted;
     try {
@@ -32,6 +33,7 @@ class SoundEffects {
     return this.isMuted;
   }
 
+  /** Explicitly sets global audio mute state (used during Poki ad breaks). */
   setMuted(muted) {
     this.isMuted = Boolean(muted);
     try {
