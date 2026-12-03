@@ -214,7 +214,9 @@ export function WinnerModal({ winner }) {
         <div className="flex flex-col gap-2 mt-3.5">
           {/* Share Victory / Result Button */}
           <button
+            type="button"
             onClick={handleShare}
+            aria-label="Share match result with friends"
             className="w-full bg-[#0084ff] hover:bg-[#0070d6] text-white py-2.5 rounded-xl text-xs font-black flex items-center justify-center space-x-1.5 cursor-pointer shadow-[0_2.5px_0_#072b4d] active:translate-y-0.5 transition-all"
           >
             <Share2 className="w-3.5 h-3.5" />
