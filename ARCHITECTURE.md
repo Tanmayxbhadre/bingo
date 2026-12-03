@@ -77,6 +77,13 @@ Numbers with maximum aggregated weights are prioritized with human-like delays:
 
 ---
 
+## 📱 Mobile HUD & Portal Lifecycle
+
+- **Responsive Mobile HUD**: Single-row compact top bar, segmented `tablist` view switcher (`Card` / `Players` / `Chat`), live matchup ribbon, and persistent in-game `EmojiReactionTray`.
+- **Poki SDK v2 Wrapper**: `PokiService` hooks `gameplayStart()` and `gameplayStop()` to `ROOM_STATUS` transitions and mutes `SoundEffects` during ad breaks.
+
+---
+
 ## 🔄 Room Lifecycle States
 
 ```
