@@ -1,3 +1,4 @@
+# Bingo.io (trybingo.me) Crawler Rules
 User-agent: *
 Allow: /
 Sitemap: https://trybingo.me/sitemap.xml
