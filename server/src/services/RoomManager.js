@@ -54,6 +54,7 @@ export class RoomManager {
     this.socketToRoom.delete(socketId);
   }
 
+  /** Returns public lobby summaries for rooms currently accepting players. */
   listPublicRooms() {
     const publicRooms = [];
     for (const room of this.rooms.values()) {
@@ -64,6 +65,7 @@ export class RoomManager {
     return publicRooms;
   }
 
+  /** Destroys timers and removes a room from the active registry. */
   deleteRoom(roomCode) {
     const room = this.rooms.get(roomCode);
     if (room) {
