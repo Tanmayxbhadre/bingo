@@ -15,10 +15,20 @@ export function PlayerStatsCard() {
     <>
       {/* Compact Interactive Pill in Lobby / Home */}
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => {
           sounds.playPop();
           setShowModal(true);
         }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            sounds.playPop();
+            setShowModal(true);
+          }
+        }}
+        aria-label="View full player stats and win streak"
         className="w-full max-w-sm mx-auto bg-white/95 backdrop-blur-md rounded-2xl border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] p-2.5 px-3.5 flex items-center justify-between cursor-pointer hover:bg-white hover:scale-[1.02] active:translate-y-0.5 transition-all select-none"
         title="Click to view full player stats & win streak!"
       >
