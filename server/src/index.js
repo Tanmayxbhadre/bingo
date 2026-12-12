@@ -34,7 +34,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Health check endpoint
+// Health check endpoint used by Render uptime monitors and tests
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
