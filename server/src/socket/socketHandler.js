@@ -1,6 +1,10 @@
 import { roomManager } from '../services/RoomManager.js';
 import { SOCKET_EVENTS, ROOM_STATUS } from '../../../shared/constants/gameConstants.js';
 
+/**
+ * Registers all Socket.IO event listeners and room lifecycle handlers.
+ * @param {import('socket.io').Server} io - Configured Socket.IO server instance.
+ */
 export function setupSocketHandlers(io) {
   function broadcastRoomState(room) {
     for (const player of room.players.values()) {
