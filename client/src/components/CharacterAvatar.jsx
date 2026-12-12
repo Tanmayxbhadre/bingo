@@ -55,6 +55,11 @@ export const CHARACTER_MAP = {
   '🦄': 'star',
 };
 
+/**
+ * Resolves a character avatar ID or legacy emoji into a canonical character key.
+ * @param {string} avatar - Avatar ID or emoji string.
+ * @returns {string} Canonical character identifier.
+ */
 export function getCharacterId(avatar) {
   if (!avatar) return 'cool';
   return CHARACTER_MAP[avatar] || avatar || 'cool';
