@@ -1,7 +1,7 @@
 # 🎯 Bingo.io — Real-Time Multiplayer 5x5 Bingo Game
 
 [![Live Demo](https://img.shields.io/badge/demo-trybingo.me-blue?style=for-the-badge&logo=render)](https://trybingo.me)
-[![Tests](https://img.shields.io/badge/tests-48%20passed-brightgreen.svg?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/tests-67%20passed-brightgreen.svg?style=for-the-badge)]()
 [![PWA Ready](https://img.shields.io/badge/PWA-installable-orange.svg?style=for-the-badge&logo=pwa)]()
 [![License](https://img.shields.io/badge/license-MIT-purple.svg?style=for-the-badge)](./LICENSE)
 
