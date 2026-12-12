@@ -32,12 +32,18 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop select-none">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customize-profile-title"
+    >
       <div className="relative bg-gradient-to-b from-white via-white to-sky-50/50 border-4 border-[#0b2c4d] p-6 rounded-[32px] max-w-sm w-full text-center text-[#0b2c4d] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-3.5">
         {/* Close X Button */}
         <button
           type="button"
           onClick={onClose}
+          aria-label="Close profile customization"
           className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#0b2c4d] transition-all cursor-pointer"
         >
           <X className="w-5 h-5 stroke-[2.5]" />
@@ -49,7 +55,7 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
             <Sparkles className="w-3.5 h-3.5 text-amber-600" />
             <span>Character Studio</span>
           </div>
-          <h2 className="text-2xl font-black text-[#072847]">
+          <h2 id="customize-profile-title" className="text-2xl font-black text-[#072847]">
             Customize Profile
           </h2>
           <p className="text-slate-500 font-bold text-xs mt-0.5">
