@@ -52,7 +52,10 @@ const DOODLES = [
 
 export function PlayfulBackground() {
   return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none">
+    <div
+      className="fixed inset-0 pointer-events-none overflow-hidden z-0 select-none"
+      aria-hidden="true"
+    >
       {/* 1. Animated Diagonal Moving Comic Dot Pattern */}
       <div className="game-bg-pattern opacity-85" />
 
