@@ -109,6 +109,12 @@ export class BingoEngine {
     return lines;
   }
 
+  /**
+   * Marks a called number on a player's 5x5 card if present.
+   * @param {Array<{number: number, marked: boolean, index: number}>} card
+   * @param {number} numberToMark
+   * @returns {{marked: boolean, cellIndex: number}}
+   */
   static markNumber(card, numberToMark) {
     const cell = card.find((c) => c.number === numberToMark);
     if (cell) {
