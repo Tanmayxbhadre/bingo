@@ -11,7 +11,9 @@ export function TermsPage() {
       <div className="max-w-2xl w-full bg-white/95 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847] p-6 sm:p-8 text-[#072847] space-y-5 animate-pop">
         <div className="flex items-center justify-between border-b-2 border-slate-200 pb-4">
           <button
+            type="button"
             onClick={() => navigate('/')}
+            aria-label="Back to Bingo.io Home"
             className="skribbl-btn-blue px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center space-x-1 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
