@@ -51,7 +51,7 @@ class SoundEffects {
     }
   }
 
-  // Your turn alert sound (cheerful two-tone chime)
+  /** Plays a cheerful two-tone chime and triggers subtle haptic feedback on turn start. */
   playTurnAlert() {
     this.haptic([30, 40, 30]);
     if (this.isMuted) return;
