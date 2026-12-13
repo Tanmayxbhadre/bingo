@@ -36,6 +36,7 @@ export function SkribblAvatarCustomizer({
           onClick={handlePrev}
           className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-b from-yellow-300 via-amber-400 to-yellow-500 hover:from-yellow-200 hover:to-amber-400 text-yellow-950 border-3 sm:border-4 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center justify-center font-black transition-all active:translate-y-1 active:shadow-[0_1px_0_#072847] cursor-pointer hover:scale-105"
           title="Previous Character"
+          aria-label="Previous Character"
         >
           <ChevronLeft className="w-7 h-7 stroke-[3.5]" />
         </button>
