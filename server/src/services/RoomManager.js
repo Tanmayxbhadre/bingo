@@ -74,6 +74,7 @@ export class RoomManager {
     }
   }
 
+  /** Periodically removes rooms that have been empty for more than 5 minutes. */
   cleanupEmptyRooms() {
     const now = Date.now();
     for (const [code, room] of this.rooms.entries()) {
