@@ -50,7 +50,7 @@ This document specifies the Socket.IO event protocol connecting the React client
 | `number_marked` | `{ number, playerSessionToken, completedCount }` | Fired when a player marks a called number. |
 | `game_over` | `{ isWinner: true, winner: PlayerSummary }` | Fired when the first player completes 5 lines. |
 | `chat_message` | `ChatMessage` | Broadcasts new chat message to all room players. |
-| `reaction_emoji` | `{ emoji, senderName }` | Broadcasts floating emoji to all room clients. |
+| `reaction_emoji` | `{ id, emoji, senderName, senderColor, xPos }` | Broadcasts floating emoji to all room clients. |
 | `player_joined` | `{ sessionToken, name, avatar }` | Announcement when a new player connects. |
 | `player_left` | `{ sessionToken, name }` | Announcement when a player exits. |
 | `player_reconnected` | `{ sessionToken, name }` | Fired when a disconnected player restores socket. |
