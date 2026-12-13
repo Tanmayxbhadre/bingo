@@ -101,7 +101,10 @@ export function SkribblPlayerList() {
               </div>
 
               {/* Bottom row: Visual 5-segment Lines Meter */}
-              <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-between">
+              <div
+                className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-between"
+                aria-label={`${p.name} has ${count} of 5 lines completed`}
+              >
                 <div className="flex items-center space-x-1">
                   {[0, 1, 2, 3, 4].map((starIdx) => (
                     <span
