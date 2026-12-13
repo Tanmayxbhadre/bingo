@@ -130,6 +130,7 @@ export function SkribblChat({ calledNumbers = [] }) {
               onClick={() => handleQuickReaction(emoji)}
               className="w-7 h-7 flex-shrink-0 rounded-lg bg-slate-50 hover:bg-yellow-100 active:scale-90 border border-slate-200 hover:border-yellow-400 flex items-center justify-center text-sm transition-transform cursor-pointer"
               title={`React ${emoji}`}
+              aria-label={`React ${emoji}`}
             >
               {emoji}
             </button>
@@ -144,12 +145,14 @@ export function SkribblChat({ calledNumbers = [] }) {
           value={chatInput}
           onChange={(e) => setChatInput(e.target.value)}
           placeholder="Type a message..."
+          aria-label="Chat message"
           maxLength={150}
           className="flex-1 bg-white border-2 border-slate-300 focus:border-[#0284c7] text-[#072847] placeholder-slate-400 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none shadow-inner"
         />
         <button
           type="submit"
           disabled={!chatInput.trim() || isSending}
+          aria-label="Send chat message"
           className="skribbl-btn-blue p-2.5 rounded-xl disabled:opacity-50 flex items-center justify-center cursor-pointer shadow-sm"
         >
           <Send className="w-4 h-4" />
