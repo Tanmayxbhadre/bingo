@@ -55,7 +55,9 @@ export function Header() {
         <div className="flex items-center space-x-2 md:space-x-4">
           {/* Room Code Pill */}
           <button
+            type="button"
             onClick={handleCopyCode}
+            aria-label={`Copy room code ${roomState.roomCode}`}
             className="flex items-center space-x-2 bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-xl font-bold text-sm tracking-wider transition-all shadow-sm active:scale-95"
             title="Click to copy room code"
           >
