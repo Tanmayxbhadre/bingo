@@ -743,6 +743,7 @@ export class Room {
     };
   }
 
+  /** Returns a lightweight public summary of the room for lobby browser listings. */
   toLobbySummary() {
     return {
       code: this.code,
