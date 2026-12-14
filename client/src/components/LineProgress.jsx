@@ -19,7 +19,14 @@ export function LineProgress({ completedCount = 0, completedLines = [] }) {
       </div>
 
       {/* 5-Star Indicator */}
-      <div className="flex items-center justify-between space-x-1.5 my-2">
+      <div
+        className="flex items-center justify-between space-x-1.5 my-2"
+        role="progressbar"
+        aria-valuenow={completedCount}
+        aria-valuemin={0}
+        aria-valuemax={target}
+        aria-label={`${completedCount} of ${target} Bingo lines completed`}
+      >
         {[1, 2, 3, 4, 5].map((step) => {
           const isDone = completedCount >= step;
           return (
