@@ -153,6 +153,12 @@ export class BingoEngine {
     };
   }
 
+  /**
+   * Checks whether a number is within 1..25 and has not already been called.
+   * @param {number} number
+   * @param {Set<number>} calledNumbersSet
+   * @returns {{valid: boolean, reason?: string}}
+   */
   static canCallNumber(number, calledNumbersSet) {
     if (
       typeof number !== 'number' ||
