@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Sparkles, Check } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 
 export function BingoCard({ card, winningCells = [], lastMarkedIndex = null }) {
+  const winningSet = useMemo(() => new Set(winningCells), [winningCells]);
+
   if (!card || card.length !== 25) {
     return (
       <div className="flex items-center justify-center h-80 bg-white/10 rounded-3xl text-slate-300 font-bold">
@@ -10,8 +12,6 @@ export function BingoCard({ card, winningCells = [], lastMarkedIndex = null }) {
       </div>
     );
   }
-
-  const winningSet = new Set(winningCells);
 
   return (
     <div className="relative bg-white/10 backdrop-blur-md p-3 sm:p-5 rounded-3xl border-2 border-white/20 shadow-2xl max-w-lg mx-auto w-full">
