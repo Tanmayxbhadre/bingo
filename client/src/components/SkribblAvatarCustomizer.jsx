@@ -65,6 +65,7 @@ export function SkribblAvatarCustomizer({
             }}
             className="absolute -top-2.5 -right-2.5 w-9 h-9 rounded-xl bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-500 hover:from-amber-200 hover:to-yellow-300 text-yellow-950 border-3 border-[#0b2c4d] shadow-[0_3px_0_#072847] flex items-center justify-center transition-all active:translate-y-1 active:shadow-[0_1px_0_#072847] hover:rotate-12 cursor-pointer z-10"
             title="Randomize Character & Color (Dice)"
+            aria-label="Randomize Character and Color"
           >
             <Dices className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -76,6 +77,7 @@ export function SkribblAvatarCustomizer({
           onClick={handleNext}
           className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-b from-yellow-300 via-amber-400 to-yellow-500 hover:from-yellow-200 hover:to-amber-400 text-yellow-950 border-3 sm:border-4 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center justify-center font-black transition-all active:translate-y-1 active:shadow-[0_1px_0_#072847] cursor-pointer hover:scale-105"
           title="Next Character"
+          aria-label="Next Character"
         >
           <ChevronRight className="w-7 h-7 stroke-[3.5]" />
         </button>
@@ -146,6 +148,8 @@ export function SkribblAvatarCustomizer({
                 className={`w-7 h-7 sm:w-8 sm:h-8 jelly-gem ${isSelected ? 'active' : ''}`}
                 style={{ backgroundColor: color }}
                 title={`Pick ${color}`}
+                aria-label={`Select color ${color}`}
+                aria-pressed={isSelected}
               />
             );
           })}
