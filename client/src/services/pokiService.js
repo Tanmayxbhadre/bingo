@@ -41,6 +41,7 @@ class PokiService {
     return Promise.resolve();
   }
 
+  /** Notifies PokiSDK that active gameplay has started. */
   gameplayStart() {
     if (this.isPokiEnvironment && window.PokiSDK && this.isInitialized) {
       try {
@@ -49,6 +50,7 @@ class PokiService {
     }
   }
 
+  /** Notifies PokiSDK that active gameplay has stopped. */
   gameplayStop() {
     if (this.isPokiEnvironment && window.PokiSDK && this.isInitialized) {
       try {
