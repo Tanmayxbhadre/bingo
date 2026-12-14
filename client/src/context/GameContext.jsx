@@ -5,6 +5,11 @@ import { sounds } from '../services/soundEffects.js';
 
 const GameContext = createContext(null);
 
+/**
+ * Maps a player's career win count to their current rank title, badge, and next milestone.
+ * @param {number} [wins=0]
+ * @returns {{title: string, badge: string, color: string, nextAt: number | null}}
+ */
 export function getRankInfo(wins = 0) {
   if (wins >= 20) return { title: 'Grandmaster', badge: '👑', color: 'text-amber-500', nextAt: null };
   if (wins >= 10) return { title: 'Champion', badge: '🏆', color: 'text-yellow-600', nextAt: 20 };
