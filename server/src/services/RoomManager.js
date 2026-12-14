@@ -34,6 +34,7 @@ export class RoomManager {
     return room;
   }
 
+  /** Looks up an active room by its 6-character code (case-insensitive). */
   getRoom(roomCode) {
     if (!roomCode) return null;
     return this.rooms.get(roomCode.toUpperCase().trim()) || null;
