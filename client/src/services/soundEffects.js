@@ -42,7 +42,7 @@ class SoundEffects {
     return this.isMuted;
   }
 
-  // Mobile haptic vibration feedback
+  /** Triggers mobile haptic vibration feedback when supported by the browser. */
   haptic(pattern = 15) {
     if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.vibrate) {
       try {
