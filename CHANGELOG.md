@@ -1,5 +1,13 @@
 # Changelog
 
+## Mobile performance hotfix (2026-12-23)
+
+- Isolated countdown and reaction rendering, reused unchanged room state, and deferred hidden gameplay panels.
+- Added immediate pending-cell feedback without predicting server acceptance; simplified touch styles, removed perpetual mobile motion, bounded and cancelled victory confetti.
+- Split home, gameplay and policy bundles; load room chunk while room request is in flight. Refresh stale lazy chunks once, defer service-worker registration and avoid blocking on cache writes.
+- Reduced noisy per-mark chat payloads and redundant audio feedback. 112 automated tests (39 files).
+
+
 ## Gameplay reliability and mobile audit (2026-12-23)
 
 - Fixed repeated turn timeouts, disconnect and host migration, solo bot lifecycle, pause/resume, rejected move handling, and rematch state.

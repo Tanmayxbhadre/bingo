@@ -1,6 +1,6 @@
 // Keep mutable HTML fresh on every navigation. Only versioned static assets
 // use cache-first; a new release must not strand returning players on old JS.
-const CACHE_NAME = 'bingo-io-v1.5';
+const CACHE_NAME = 'bingo-io-v1.6';
 const SHELL = '/index.html';
 const ICONS = ['/manifest.json','/icon-192.svg','/icon-512.svg'];
 const isHashedAsset = url => url.pathname.startsWith('/assets/');
@@ -49,7 +49,11 @@ self.addEventListener('fetch', event => {
     }
     try {
       const res=await fetch(request);
-      if(cache && res.ok && res.type==='basic') await cache.put(request,res.clone()).catch(() => {});
+      if(cache && res.ok && res.type==='basic') {
+        const write = cache.put(request,res.clone()).catch(() => {});
+        // Respond immediately; a slow storage write must not delay game chunks.
+        try { event.waitUntil?.(write); } catch {}
+      }
       return res;
     } catch(e) {
       const cached=await cache?.match(request).catch(() => null);

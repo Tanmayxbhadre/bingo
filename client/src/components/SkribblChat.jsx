@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
 import { Send, Sparkles } from 'lucide-react';
-import { useGame } from '../context/GameContext.jsx';
 import { sounds } from '../services/soundEffects.js';
 
 const REACTION_LIST = ['🔥', '🎉', '🎯', '😎', '😂', '😱', '👏', '⭐', '💥', '🥳'];
 
-export function SkribblChat({ calledNumbers = [] }) {
-  const { roomState, sendChatMessage, sendReaction, connected } = useGame();
+export const SkribblChat = memo(function SkribblChat({ visible = true, calledNumbers = [], messages = [], sendChatMessage, sendReaction, connected }) {
   const [chatInput, setChatInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -14,14 +12,13 @@ export function SkribblChat({ calledNumbers = [] }) {
   const followLatest = useRef(true);
   const scrollRef = useRef(null);
 
-  const messages = roomState?.chatMessages || [];
   const recentCalled = [...calledNumbers].reverse().slice(0, 10);
 
   useEffect(() => {
     if (scrollRef.current && followLatest.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, visible]);
 
   const handleSend = async (e) => {
     e?.preventDefault();
@@ -49,6 +46,7 @@ export function SkribblChat({ calledNumbers = [] }) {
     sendReaction(emoji);
   };
 
+  if (!visible) return null;
   return (
     <div className="w-full lg:w-80 bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847] p-4 flex flex-col min-h-[460px]">
       {/* Called Numbers Strip */}
@@ -178,4 +176,4 @@ export function SkribblChat({ calledNumbers = [] }) {
       </form>
     </div>
   );
-}
+});

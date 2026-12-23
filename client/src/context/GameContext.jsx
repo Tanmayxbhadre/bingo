@@ -1,10 +1,12 @@
-import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback, useSyncExternalStore } from 'react';
 import { io } from 'socket.io-client';
 import { SOCKET_EVENTS, AVATARS, SKRIBBL_COLORS, ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { local, session } from '../services/storage.js';
+import { createSignal, reconcileRoomSnapshot } from '../services/liveSignals.js';
 import { sounds } from '../services/soundEffects.js';
 
 const GameContext = createContext(null);
+const SignalsContext = createContext(null);
 
 // Public player IDs identify UI rows; the server-issued resume key is private.
 function readResumeKey(code) {
@@ -80,9 +82,7 @@ export function GameProvider({ children }) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState(null);
   const [isMuted, setIsMuted] = useState(sounds.isMuted);
-  const [turnTime, setTurnTime] = useState(45);
-  const [lastMarkedNumber, setLastMarkedNumber] = useState(null);
-  const [floatingReactions, setFloatingReactions] = useState([]);
+  const [signals] = useState(() => ({clock: createSignal(45), reactions: createSignal([])}));
 
   const currentAvatar = AVATARS[avatarIndex] || AVATARS[0];
 
@@ -108,8 +108,7 @@ export function GameProvider({ children }) {
   }, [avatarColor]);
 
   useEffect(() => {
-    setLastMarkedNumber(null);
-    setFloatingReactions([]);
+    signals.reactions.set([]);
   }, [roomState?.roomCode, roomState?.roundId]);
 
   useEffect(() => {
@@ -124,9 +123,10 @@ export function GameProvider({ children }) {
   const acceptRoomState = (updatedState) => {
     if (!updatedState) return;
     if (!roomSnapshotRef.current?.isMyTurn && updatedState.isMyTurn) sounds.playTurnAlert();
-    roomSnapshotRef.current = updatedState;
-    setRoomState(updatedState);
-    if (updatedState.turnTimeRemaining !== undefined) setTurnTime(updatedState.turnTimeRemaining);
+    const next = reconcileRoomSnapshot(roomSnapshotRef.current, updatedState);
+    roomSnapshotRef.current = next;
+    setRoomState(next);
+    if (updatedState.turnTimeRemaining !== undefined) signals.clock.set(updatedState.turnTimeRemaining);
 
     if (updatedState.status !== ROOM_STATUS.GAME_OVER || !updatedState.winner || updatedState.isSpectator) return;
     const matchKey = updatedState.roundId || `${updatedState.roomCode}-${updatedState.winner.sessionToken}-${updatedState.calledNumbers?.length || 0}`;
@@ -219,6 +219,7 @@ export function GameProvider({ children }) {
       try { session.removeItem('bingo_resume'); } catch {}
       currentRoomCodeRef.current = null;
       roomRequestRef.current += 1;
+      roomSnapshotRef.current = null;
       setRoomState(null);
       setError(typeof message === 'string' ? message : 'Room connection lost.');
     });
@@ -229,18 +230,12 @@ export function GameProvider({ children }) {
     });
 
     socket.on('turn_tick', ({ timeRemaining }) => {
-      setTurnTime(timeRemaining);
+      if (currentRoomCodeRef.current) signals.clock.set(timeRemaining);
     });
 
     // When opponent or caller calls a number
     socket.on(SOCKET_EVENTS.NUMBER_CALLED, (data) => {
       sounds.playNumberCall();
-      setLastMarkedNumber(data.number);
-    });
-
-    // When a cell is marked
-    socket.on(SOCKET_EVENTS.CELL_MARKED, (data) => {
-      sounds.playMark();
     });
 
     socket.on(SOCKET_EVENTS.PLAYER_JOINED, () => {
@@ -248,25 +243,21 @@ export function GameProvider({ children }) {
     });
 
     socket.on(SOCKET_EVENTS.CHAT_MESSAGE, (msg) => {
-      setRoomState((prev) => {
-        if (!prev) return prev;
-        const exists = prev.chatMessages.some((m) => m.id === msg.id);
-        if (exists) return prev;
-        return {
-          ...prev,
-          chatMessages: [...prev.chatMessages, msg].slice(-50),
-        };
-      });
+      const prev = roomSnapshotRef.current;
+      if (!prev || prev.chatMessages.some(m => m.id === msg.id)) return;
+      const next = {...prev, chatMessages: [...prev.chatMessages, msg].slice(-50)};
+      roomSnapshotRef.current = next;
+      setRoomState(next);
     });
 
     // Real-time floating emoji reaction
     socket.on(SOCKET_EVENTS.REACTION_EMOJI, (reaction) => {
       if (!currentRoomCodeRef.current) return;
       sounds.playReaction();
-      setFloatingReactions((prev) => [...prev.slice(-15), reaction]);
+      signals.reactions.set(prev => [...prev.slice(-3), reaction]);
       const timer = setTimeout(() => {
         reactionTimers.delete(timer);
-        setFloatingReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+        signals.reactions.set(prev => prev.some(r => r.id === reaction.id) ? prev.filter(r => r.id !== reaction.id) : prev);
       }, 2400);
       reactionTimers.add(timer);
     });
@@ -436,6 +427,8 @@ export function GameProvider({ children }) {
     if (socketRef.current?.connected) {
       socketRef.current.emit(SOCKET_EVENTS.LEAVE_ROOM);
     }
+    roomSnapshotRef.current = null;
+    signals.reactions.set([]);
     setRoomState(null);
     setError(null);
   };
@@ -454,22 +447,22 @@ export function GameProvider({ children }) {
   };
 
   // Do not stamp local cards until the authoritative server accepts the move.
-  const callNumber = (number) => new Promise((resolve, reject) => {
-    if (callingRef.current) return resolve();
+  const callNumber = useCallback((number) => new Promise((resolve, reject) => {
+    if (callingRef.current) return reject(new Error('A call is already being confirmed.'));
     callingRef.current = true;
     emitAcknowledged(socketRef.current, SOCKET_EVENTS.CALL_NUMBER, { number }, (res) => {
       callingRef.current = false;
       if (res?.success) { setError(null); resolve(res); }
       else { setError(res?.error || 'Could not call number'); reject(new Error(res?.error)); }
     });
-  });
+  }), []);
 
-  const markNumber = (number) => new Promise((resolve, reject) => {
+  const markNumber = useCallback((number) => new Promise((resolve, reject) => {
     emitAcknowledged(socketRef.current, SOCKET_EVENTS.MARK_NUMBER, { number }, (res) => {
       if (res?.success) { setError(null); resolve(res); }
       else { setError(res?.error || 'Could not mark number'); reject(new Error(res?.error)); }
     });
-  });
+  }), []);
 
   const gameAction = (event) => new Promise((resolve, reject) => {
     emitAcknowledged(socketRef.current, event, {}, res => {
@@ -481,7 +474,7 @@ export function GameProvider({ children }) {
   const resumeGame = () => gameAction(SOCKET_EVENTS.RESUME_GAME);
   const playAgain = () => gameAction(SOCKET_EVENTS.PLAY_AGAIN);
 
-  const sendChatMessage = (text) => {
+  const sendChatMessage = useCallback((text) => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject();
       emitAcknowledged(socketRef.current, SOCKET_EVENTS.CHAT_MESSAGE, { text }, (res) => {
@@ -489,7 +482,7 @@ export function GameProvider({ children }) {
         else reject(new Error(res?.error || 'Chat failed'));
       });
     });
-  };
+  }, []);
 
   const fetchPublicRooms = () => {
     if (!socketRef.current) return;
@@ -500,12 +493,13 @@ export function GameProvider({ children }) {
     });
   };
 
-  const sendReaction = (emoji) => {
+  const sendReaction = useCallback((emoji) => {
     if (!socketRef.current?.connected) return;
     socketRef.current.emit(SOCKET_EVENTS.REACTION_EMOJI, { emoji });
-  };
+  }, []);
 
   return (
+    <SignalsContext.Provider value={signals}>
     <GameContext.Provider
       value={{
         sessionToken,
@@ -522,9 +516,6 @@ export function GameProvider({ children }) {
         clearError: () => setError(null),
         isMuted,
         toggleSound,
-        turnTime,
-        lastMarkedNumber,
-        floatingReactions,
         sendReaction,
         createRoom,
         createBotGame,
@@ -543,6 +534,7 @@ export function GameProvider({ children }) {
     >
       {children}
     </GameContext.Provider>
+    </SignalsContext.Provider>
   );
 }
 
@@ -552,4 +544,13 @@ export function useGame() {
     throw new Error('useGame must be used within GameProvider');
   }
   return context;
+}
+
+export function useTurnTime() {
+  const signal = useContext(SignalsContext).clock;
+  return useSyncExternalStore(signal.subscribe, signal.getSnapshot, signal.getSnapshot);
+}
+export function useFloatingReactions() {
+  const signal = useContext(SignalsContext).reactions;
+  return useSyncExternalStore(signal.subscribe, signal.getSnapshot, signal.getSnapshot);
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import confetti from 'canvas-confetti';
 import { Trophy, RotateCcw, Home, Eye, Award, Frown, Sparkles, Share2, Flame } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { CharacterAvatar } from './CharacterAvatar.jsx';
@@ -54,41 +53,24 @@ export function WinnerModal({ winner }) {
 
   useEffect(() => {
     if (roomState?.isSpectator) return;
-    let frameId;
+    let cancelled = false;
+    let clearConfetti;
     if (isMe) {
-      // Celebratory fanfare & confetti ONLY for the winner!
       sounds.playWin();
-
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const duration = 2 * 1000;
-      const end = Date.now() + duration;
-
-      const frame = () => {
-        confetti({
-          particleCount: 3,
-          angle: 60,
-          spread: 60,
-          origin: { x: 0, y: 0.7 },
-          colors: ['#0084ff', '#ff4500', '#ffb703', '#55b338', '#ff8c00'],
-        });
-        confetti({
-          particleCount: 3,
-          angle: 120,
-          spread: 60,
-          origin: { x: 1, y: 0.7 },
-          colors: ['#0084ff', '#ff4500', '#ffb703', '#55b338', '#ff8c00'],
-        });
-
-        if (Date.now() < end) {
-          frameId = requestAnimationFrame(frame);
-        }
-      };
-      frame();
-    } else {
-      // Defeat sound for runner up (NO confetti)
-      sounds.playDefeat();
-    }
-    return () => { if (frameId) cancelAnimationFrame(frameId); };
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // Single bounded burst, lazily loaded. Avoid launching hundreds of
+        // particles every animation frame on battery-constrained phones.
+        import('canvas-confetti').then(({default: confetti}) => {
+          if (cancelled) return;
+          const touch = window.matchMedia('(pointer: coarse), (max-width: 1023px)').matches;
+          confetti({particleCount:touch ? 24 : 60, spread:65, ticks:70,
+            origin:{y:.65}, disableForReducedMotion:true,
+            colors:['#0084ff','#ff4500','#ffb703','#55b338','#ff8c00']});
+          clearConfetti = () => confetti.reset();
+        }).catch(() => {});
+      }
+    } else sounds.playDefeat();
+    return () => { cancelled = true; clearConfetti?.(); };
   }, [isMe, roomState?.isSpectator]);
 
   if (minimized) {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Copy, Check, Volume2, VolumeX, LogOut, Crown, Pause, Play, WifiOff } from 'lucide-react';
-import { useGame } from '../context/GameContext.jsx';
+import { useGame, useTurnTime } from '../context/GameContext.jsx';
 import { SkribblLogo } from './SkribblLogo.jsx';
 import { sounds } from '../services/soundEffects.js';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
@@ -13,7 +13,6 @@ export function SkribblHeader() {
     leaveRoom,
     isMuted,
     toggleSound,
-    turnTime,
     pauseGame,
     resumeGame,
   } = useGame();
@@ -91,9 +90,7 @@ export function SkribblHeader() {
             {/* Clock Timer */}
             <div className="flex items-center space-x-1 bg-white text-[#072847] border-2 border-[#072847] px-2 sm:px-3 py-0.5 sm:py-1 rounded-xl font-black text-xs sm:text-sm shadow-sm">
               <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#ea580c]" />
-              <span className={turnTime <= 10 ? 'text-rose-600 animate-pulse font-extrabold' : ''}>
-                {turnTime}s
-              </span>
+              <TurnClock />
             </div>
 
             {/* Turn Status Badge */}
@@ -160,3 +157,8 @@ export function SkribblHeader() {
   );
 }
 
+
+function TurnClock() {
+  const turnTime = useTurnTime();
+  return <span className={turnTime <= 10 ? 'text-rose-700 font-extrabold' : ''}>{turnTime}s</span>;
+}

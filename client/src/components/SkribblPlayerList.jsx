@@ -1,11 +1,9 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Crown, Sparkles, CheckCircle2 } from 'lucide-react';
-import { useGame } from '../context/GameContext.jsx';
+import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { CharacterAvatar } from './CharacterAvatar.jsx';
 
-export function SkribblPlayerList() {
-  const { roomState, sessionToken, stats } = useGame();
-  const players = roomState?.players || [];
+export const SkribblPlayerList = memo(function SkribblPlayerList({players = [], sessionToken, status, winnerSessionToken, turnPlayerSessionToken, winStreak}) {
 
   return (
     <div className="w-full lg:w-72 bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847] p-4 flex flex-col min-h-[460px]">
@@ -26,9 +24,9 @@ export function SkribblPlayerList() {
       <div role="list" aria-label="Players in this room" className="space-y-2.5 overflow-y-auto pr-0.5 flex-1">
         {players.map((p, index) => {
           const isMe = p.sessionToken === sessionToken;
-          const isGameOver = roomState?.status === 'game_over' || Boolean(roomState?.winner);
-          const isWinner = roomState?.winner?.sessionToken === p.sessionToken;
-          const isTurn = !isGameOver && p.sessionToken === roomState?.turnPlayerSessionToken;
+          const isGameOver = status === ROOM_STATUS.GAME_OVER || Boolean(winnerSessionToken);
+          const isWinner = winnerSessionToken === p.sessionToken;
+          const isTurn = !isGameOver && p.sessionToken === turnPlayerSessionToken;
           const count = p.completedCount || 0;
 
           return (
@@ -70,9 +68,9 @@ export function SkribblPlayerList() {
                         YOU
                       </span>
                     )}
-                    {isMe && stats?.winStreak > 0 && (
-                      <span className="text-[9px] bg-gradient-to-r from-orange-400 to-amber-500 text-yellow-950 font-black px-1.5 py-0.2 rounded-md flex-shrink-0 animate-pulse border border-orange-500" title={`Current Win Streak: ${stats.winStreak}`}>
-                        🔥 {stats.winStreak}
+                    {isMe && winStreak > 0 && (
+                      <span className="text-[9px] bg-gradient-to-r from-orange-400 to-amber-500 text-yellow-950 font-black px-1.5 py-0.2 rounded-md flex-shrink-0 animate-pulse border border-orange-500" title={`Current Win Streak: ${winStreak}`}>
+                        🔥 {winStreak}
                       </span>
                     )}
                     {p.isHost && (
@@ -153,4 +151,4 @@ export function SkribblPlayerList() {
       </div>
     </div>
   );
-}
+});

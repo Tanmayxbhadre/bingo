@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GameProvider } from './context/GameContext.jsx';
 import { HomePage } from './pages/HomePage.jsx';
-import { RoomPage } from './pages/RoomPage.jsx';
-import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage.jsx';
-import { TermsPage } from './pages/TermsPage.jsx';
 import { PlayfulBackground } from './components/PlayfulBackground.jsx';
 import { FloatingReactions } from './components/FloatingReactions.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
+
+const RoomPage = lazy(() => import('./pages/RoomPage.jsx').then(m=>({default:m.RoomPage})));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.jsx').then(m=>({default:m.PrivacyPolicyPage})));
+const TermsPage = lazy(() => import('./pages/TermsPage.jsx').then(m=>({default:m.TermsPage})));
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <PlayfulBackground />
         <FloatingReactions />
         <BrowserRouter>
+          <Suspense fallback={<main role="status" className="min-h-[100dvh] grid place-items-center text-white font-bold">Loading…</main>}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/room/:roomCode" element={<RoomPage />} />
@@ -23,6 +25,7 @@ export default function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </GameProvider>
     </ErrorBoundary>

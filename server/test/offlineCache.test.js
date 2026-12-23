@@ -5,7 +5,7 @@ const source=readFileSync(new URL('../../client/public/sw.js',import.meta.url),'
 function worker({offline=false}={}){
   const handlers={};const oldShell={body:'old shell'};const fresh={body:'fresh html'};
   const fetch=vi.fn(async()=>{if(offline)throw Error('offline');return fresh;});
-  const caches={match:vi.fn(async()=>oldShell),open:vi.fn(),keys:vi.fn(async()=>['bingo-io-v1.3','bingo-io-v1.5','unrelated-cache']),delete:vi.fn(async()=>true)};
+  const caches={match:vi.fn(async()=>oldShell),open:vi.fn(),keys:vi.fn(async()=>['bingo-io-v1.3','bingo-io-v1.6','unrelated-cache']),delete:vi.fn(async()=>true)};
   const self={location:{origin:'https://trybingo.me'},addEventListener:(name,fn)=>handlers[name]=fn,clients:{claim:vi.fn(async()=>{})}};
   vm.runInNewContext(source,{self,caches,fetch,URL,Response});
   return {handlers,fetch,caches,oldShell,fresh};

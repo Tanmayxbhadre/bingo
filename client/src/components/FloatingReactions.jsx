@@ -1,8 +1,8 @@
 import React from 'react';
-import { useGame } from '../context/GameContext.jsx';
+import { useFloatingReactions } from '../context/GameContext.jsx';
 
 export function FloatingReactions() {
-  const { floatingReactions } = useGame();
+  const floatingReactions = useFloatingReactions();
 
   if (!floatingReactions || floatingReactions.length === 0) {
     return null;
@@ -16,7 +16,7 @@ export function FloatingReactions() {
       {floatingReactions.map((item) => (
         <div
           key={item.id}
-          className="absolute bottom-16 animate-float-up flex flex-col items-center"
+          className="absolute bottom-16 bingo-reaction animate-float-up flex flex-col items-center"
           style={{
             left: `${item.xPos || 50}%`,
           }}

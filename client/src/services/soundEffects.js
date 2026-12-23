@@ -2,12 +2,13 @@ import { local } from './storage.js';
 class SoundEffects {
   constructor() {
     this.ctx = null;
+    this.resumePending = null;
     this.userMuted = local.getItem('bingo_muted') === 'true';
     this.adSuspensions = 0;
 
     if (typeof window !== 'undefined') {
       const unlock = () => {
-        this.init();
+        this.init(true);
       };
       window.addEventListener('pointerdown', unlock, { once: true });
       window.addEventListener('keydown', unlock, { once: true });
@@ -16,17 +17,20 @@ class SoundEffects {
 
   get isMuted() { return this.userMuted || this.adSuspensions > 0; }
 
-  init() {
+  init(fromGesture = false) {
     try {
       if (!this.ctx && typeof window !== 'undefined') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) this.ctx = new AudioCtx();
       }
-      if (this.ctx?.state === 'suspended') {
-        Promise.resolve(this.ctx.resume()).catch(() => {});
+      if (this.ctx?.state === 'suspended' && (!this.resumePending || fromGesture)) {
+        const resume = Promise.resolve(this.ctx.resume()).catch(() => {}).finally(() => { if (this.resumePending === resume) this.resumePending = null; });
+        this.resumePending = resume;
       }
+      return Boolean(this.ctx && this.ctx.state === 'running');
     } catch {
       // Denied or exhausted audio contexts must never interrupt a game action.
+      return false;
     }
   }
 
@@ -62,8 +66,7 @@ class SoundEffects {
   playTurnAlert() {
     this.haptic([30, 40, 30]);
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const notes = [587.33, 880]; // D5, A5
@@ -89,8 +92,7 @@ class SoundEffects {
   // Quick UI button click pop
   playPop() {
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const osc = this.ctx.createOscillator();
@@ -116,8 +118,7 @@ class SoundEffects {
   // Number called notification chime
   playNumberCall() {
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const notes = [523.25, 659.25]; // C5, E5
@@ -144,8 +145,7 @@ class SoundEffects {
   playMark() {
     this.haptic(15);
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const osc = this.ctx.createOscillator();
@@ -169,8 +169,7 @@ class SoundEffects {
   // Player joined lobby chime
   playJoin() {
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const osc = this.ctx.createOscillator();
@@ -195,8 +194,7 @@ class SoundEffects {
   playWin() {
     this.haptic([80, 40, 80, 40, 160]);
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       // Fanfare: C5 -> E5 -> G5 -> C6
@@ -224,8 +222,7 @@ class SoundEffects {
   playReaction() {
     this.haptic(10);
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const osc = this.ctx.createOscillator();
@@ -249,8 +246,7 @@ class SoundEffects {
   // Friendly robot beep when AI bot starts thinking/calling
   playBotTurn() {
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const frequencies = [600, 750, 900];
@@ -276,8 +272,7 @@ class SoundEffects {
   // Defeat / Runner-up sound (gentle descending cartoon notes)
   playDefeat() {
     if (this.isMuted) return;
-    this.init();
-    if (!this.ctx) return;
+    if (!this.init()) return;
 
     try {
       const notes = [392.00, 311.13, 261.63]; // G4, Eb4, C4 (descending minor)

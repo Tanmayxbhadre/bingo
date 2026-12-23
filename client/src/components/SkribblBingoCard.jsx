@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState, useRef, useCallback, memo } from 'react';
 import { Sparkles, Check } from 'lucide-react';
-import { useGame } from '../context/GameContext.jsx';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { sounds } from '../services/soundEffects.js';
 
-export function SkribblBingoCard({
+export const SkribblBingoCard = memo(function SkribblBingoCard({
+  visible = true, status, isSpectator, hasWinner, connected, callNumber, markNumber,
   card,
   isMyTurn,
   currentCalledNumber,
@@ -13,28 +13,31 @@ export function SkribblBingoCard({
   completedCount = 0,
   completedLines = [],
 }) {
-  const { roomState, connected, callNumber, markNumber } = useGame();
+  const moves = useRef(new Set());
+  const pendingCall = useRef(false);
+  const [pending, setPending] = useState([]);
   const calledSet = useMemo(() => new Set(calledNumbers), [calledNumbers]);
   const winningSet = useMemo(() => new Set(winningCells), [winningCells]);
-  const isGameOver = roomState?.status === ROOM_STATUS.GAME_OVER || Boolean(roomState?.winner);
+  const isGameOver = status === ROOM_STATUS.GAME_OVER || hasWinner;
 
-  const canPlay = connected && roomState?.status === ROOM_STATUS.PLAYING && !roomState?.isSpectator;
-  const handleCellClick = (cell) => {
-    if (!canPlay || isGameOver || cell.marked) return;
-
-    // 1. If this number has already been called by anyone, clicking it MARKS it!
-    if (calledSet.has(cell.number)) {
-      sounds.playMark();
-      markNumber(cell.number).catch(() => {});
-      return;
-    }
-
-    // 2. If it's my turn and number has not been called, clicking it CALLS it!
-    if (isMyTurn) {
-      sounds.playPop();
-      callNumber(cell.number).catch(() => {});
-    }
-  };
+  const canPlay = visible && connected && status === ROOM_STATUS.PLAYING && !isSpectator;
+  // Indicate a touch instantly, without predicting a stamp or a winning line.
+  const handleCellClick = useCallback((cell) => {
+    if (!canPlay || isGameOver || cell.marked || moves.current.has(cell.number)) return;
+    const marking = calledSet.has(cell.number);
+    if (!marking && (!isMyTurn || pendingCall.current)) return;
+    moves.current.add(cell.number);
+    if (!marking) pendingCall.current = true;
+    setPending([...moves.current]);
+    if (marking) sounds.playMark();
+    else sounds.playPop();
+    const action = marking ? markNumber(cell.number) : callNumber(cell.number);
+    action.catch(() => {}).finally(() => {
+      moves.current.delete(cell.number);
+      if (!marking) pendingCall.current = false;
+      setPending([...moves.current]);
+    });
+  }, [canPlay, isGameOver, calledSet, isMyTurn, callNumber, markNumber]);
 
   // Keyboard shortcut: Space quickly stamps the active called number on your card
   useEffect(() => {
@@ -52,14 +55,15 @@ export function SkribblBingoCard({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [card, currentCalledNumber, isGameOver, isMyTurn, canPlay]);
+  }, [card, currentCalledNumber, isGameOver, canPlay, handleCellClick]);
 
+  if (!visible) return null;
   if (!card || card.length !== 25) {
     return (
       <div className="flex items-center justify-center h-80 sm:h-96 bg-white rounded-[32px] border-4 border-[#0b2c4d] text-slate-500 font-black shadow-[0_10px_0_#072847] p-6 text-center animate-pulse">
         <div className="space-y-2">
           <div className="text-4xl animate-bounce">🎲</div>
-          <div className="text-lg text-[#072847]">{roomState?.isSpectator ? 'Spectating this round' : 'Generating your Bingo Card...'}</div>
+          <div className="text-lg text-[#072847]">{isSpectator ? 'Spectating this round' : 'Generating your Bingo Card...'}</div>
         </div>
       </div>
     );
@@ -173,7 +177,8 @@ export function SkribblBingoCard({
             const isLatestCalled = !isGameOver && !isMarked && cell.number === currentCalledNumber;
             const isMissedCalled = !isGameOver && !isMarked && !isLatestCalled && calledSet.has(cell.number);
             const canCallThis = !isGameOver && isMyTurn && !isMarked && !calledSet.has(cell.number);
-            const isClickable = canPlay && !isGameOver && !isMarked && (isLatestCalled || isMissedCalled || canCallThis);
+            const waiting = pending.includes(cell.number) && !isMarked;
+            const isClickable = canPlay && !isGameOver && !isMarked && !waiting && (isLatestCalled || isMissedCalled || canCallThis);
 
             let cellClass = 'bg-gradient-to-b from-white to-slate-50 text-[#072847] border-2 sm:border-3 border-[#0b2c4d] shadow-[0_3px_0_#072847]';
 
@@ -202,11 +207,13 @@ export function SkribblBingoCard({
                 type="button"
                 aria-label={ariaCellLabel}
                 aria-pressed={isMarked}
+                aria-busy={waiting}
                 aria-disabled={!isClickable}
                 onClick={() => handleCellClick(cell)}
                 disabled={!isClickable}
-                className={`relative aspect-square rounded-xl sm:rounded-2xl flex flex-col items-center justify-center select-none transition-all duration-150 active:translate-y-0.5 active:shadow-[0_1px_0_#072847] touch-manipulation ${cellClass}`}
+                className={`bingo-cell ${waiting ? 'bingo-cell--pending' : isWinningCell ? 'bingo-cell--winning' : isMarked ? 'bingo-cell--marked' : isLatestCalled ? 'bingo-cell--latest' : isMissedCalled ? 'bingo-cell--missed' : canCallThis ? 'bingo-cell--ready' : ''} relative aspect-square rounded-xl sm:rounded-2xl flex flex-col items-center justify-center select-none transition-all duration-150 active:translate-y-0.5 active:shadow-[0_1px_0_#072847] touch-manipulation ${cellClass}`}
               >
+                {waiting && <span aria-hidden="true" className="bingo-pending-indicator">…</span>}
                 {/* Number (clearly visible) */}
                 <span className={`text-xl sm:text-3xl md:text-4xl font-black ${isMarked && !isWinningCell ? 'text-slate-600 line-through' : ''}`}>
                   {cell.number}
@@ -255,8 +262,8 @@ export function SkribblBingoCard({
         <button
           type="button"
           onClick={() => {
-            sounds.playMark();
-            markNumber(currentCalledNumber).catch(() => {});
+            const target = card.find(c => c.number === currentCalledNumber);
+            if (target) handleCellClick(target);
           }}
           className="mt-2.5 inline-flex items-center space-x-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-[0_3px_0_#9f1239] active:translate-y-0.5 transition-all cursor-pointer animate-pulse"
         >
@@ -307,4 +314,4 @@ export function SkribblBingoCard({
       </div>
     </div>
   );
-}
+});

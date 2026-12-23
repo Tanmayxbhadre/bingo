@@ -95,6 +95,8 @@ export function HomePage() {
   // Either joins first available public room or creates one!
   const handleQuickPlay = async () => {
     try {
+      // Start loading the game route while the room request travels to the server.
+      import('./RoomPage.jsx').catch(() => {});
       setIsLoading(true);
       sounds.playPop();
       updateProfile(inputName.trim() || 'Player', currentAvatarIdx, currentColor);
@@ -129,6 +131,8 @@ export function HomePage() {
 
   const handlePlayVsBot = async () => {
     try {
+      // Start loading the game route while the room request travels to the server.
+      import('./RoomPage.jsx').catch(() => {});
       setIsLoading(true);
       sounds.playPop();
       updateProfile(inputName.trim() || 'Player', currentAvatarIdx, currentColor);
@@ -147,6 +151,8 @@ export function HomePage() {
   const handleCreateSubmit = async (e) => {
     e?.preventDefault();
     try {
+      // Start loading the game route while the room request travels to the server.
+      import('./RoomPage.jsx').catch(() => {});
       setIsLoading(true);
       sounds.playPop();
       updateProfile(inputName.trim() || 'Host', currentAvatarIdx, currentColor);
@@ -172,6 +178,8 @@ export function HomePage() {
     if (!code) return;
 
     try {
+      // Start loading the game route while the room request travels to the server.
+      import('./RoomPage.jsx').catch(() => {});
       setIsLoading(true);
       sounds.playPop();
       updateProfile(inputName.trim() || 'Player', currentAvatarIdx, currentColor);

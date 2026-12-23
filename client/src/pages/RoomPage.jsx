@@ -23,6 +23,11 @@ export function RoomPage() {
     leaveRoom,
     startGame,
     addBot,
+    callNumber,
+    markNumber,
+    sendChatMessage,
+    sendReaction,
+    stats,
     connected,
     sessionToken,
     error,
@@ -35,7 +40,14 @@ export function RoomPage() {
   const [isAddingBot, setIsAddingBot] = useState(false);
   const [joinFailed, setJoinFailed] = useState(false);
   const [showCustomizeModal, setShowCustomizeModal] = useState(false);
-  const [mobileTab, setMobileTab] = useState('card'); // 'card' | 'players' | 'chat'
+  const [mobileTab, setMobileTab] = useState('card');
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []); // 'card' | 'players' | 'chat'
   const hasPromptedCustomizeRef = useRef(false);
 
   useEffect(() => {
@@ -429,7 +441,7 @@ export function RoomPage() {
             <div className="flex flex-col lg:flex-row gap-4 items-start justify-center relative z-10">
               {/* Left Column: skribbl Player Table */}
               <div className={`w-full lg:w-72 flex-shrink-0 ${mobileTab === 'players' ? 'block' : 'hidden lg:block'}`}>
-                <SkribblPlayerList />
+                {(desktop || mobileTab === "players") && <SkribblPlayerList players={roomState.players} status={roomState.status} winnerSessionToken={roomState.winner?.sessionToken} turnPlayerSessionToken={roomState.turnPlayerSessionToken} sessionToken={sessionToken} winStreak={stats.winStreak} />}
               </div>
 
               {/* Middle Column: Central Game Board & Action Banner */}
@@ -475,6 +487,14 @@ export function RoomPage() {
                 {/* 5x5 skribbl Bingo Card */}
                 <div className="game-board-block w-full">
                 <SkribblBingoCard
+                  key={roomState.roundId || roomState.roomCode}
+                  visible={desktop || mobileTab === 'card'}
+                  status={roomState.status}
+                  isSpectator={roomState.isSpectator}
+                  hasWinner={Boolean(roomState.winner)}
+                  connected={connected}
+                  callNumber={callNumber}
+                  markNumber={markNumber}
                   card={roomState.myCard}
                   isMyTurn={isMyTurn}
                   currentCalledNumber={currentCalled}
@@ -535,7 +555,7 @@ export function RoomPage() {
 
               {/* Right Column: skribbl Chat & Called Numbers */}
               <div className={`w-full lg:w-80 flex-shrink-0 ${mobileTab === 'chat' ? 'block' : 'hidden lg:block'}`}>
-                <SkribblChat calledNumbers={roomState.calledNumbers} />
+                <SkribblChat visible={desktop || mobileTab === "chat"} messages={roomState.chatMessages} calledNumbers={roomState.calledNumbers} connected={connected} sendChatMessage={sendChatMessage} sendReaction={sendReaction} />
               </div>
             </div>
           </div>

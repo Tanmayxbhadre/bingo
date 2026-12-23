@@ -385,8 +385,8 @@ export function setupSocketHandlers(io) {
         const result = room.markNumber(sessionToken, number);
 
         if (result.marked) {
-          room.addSystemMessage(`✏️ ${player.name} marked number ${number}! (${result.completedCount}/5 lines)`, 'mark');
-
+          // The board and roster display marking progress. Do not flood every
+          // room state/chat with one redundant log entry per stamped cell.
           io.to(room.code).emit(SOCKET_EVENTS.CELL_MARKED, {
             sessionToken,
             playerName: player.name,

@@ -419,3 +419,52 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .game-board-block > div > div.flex > div { width: 44px; height: 44px; }
   .game-board-block > div > div.flex > div + div { margin-left: 8px; }
 }
+
+/* Touch-first rendering: keep the playful palette but avoid permanent animation,
+   expensive filters, changing shadows, hover-sticky motion and full-screen blur. */
+.bingo-pending-indicator {
+  position: absolute; inset: 3px 4px auto auto; color: #075985;
+  font-size: 12px; font-weight: 800; line-height: 1;
+}
+.bingo-cell--pending { outline: 2px solid #0284c7; outline-offset: -2px; }
+@keyframes touchReveal { from { opacity: .75; } to { opacity: 1; } }
+@keyframes touchReaction { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-110px); opacity: 0; } }
+@media (max-width: 1023px), (pointer: coarse) {
+  .game-bg-pattern { animation: none !important; opacity: .38; }
+  .animate-orb-1,.animate-orb-2,.animate-orb-3,.animate-ball-1,.animate-ball-2,.animate-ball-3,.animate-gentle-float { display:none !important; }
+  .animate-pulse,.animate-bounce,.animate-ping,.animate-character-idle,.animate-pedestal,.arcade-shimmer::after { animation:none !important; }
+  .arcade-shimmer::after { display:none !important; }
+  .animate-pop { animation: touchReveal 110ms ease-out both !important; }
+  .bingo-reaction { animation: touchReaction 1.2s ease-out forwards !important; }
+  [class*="backdrop-blur"] { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+  [class*="drop-shadow"] { filter:none !important; }
+  .room-page [class*="shadow-"] { box-shadow:0 2px 0 rgb(7 40 71 / .27); }
+  .bingo-cell {
+    background: #fff; border-width: 2px; border-color: #0b2c4d;
+    box-shadow: 0 2px 0 #0b2c4d; transform:none;
+    transition: transform 80ms ease-out !important;
+  }
+  .bingo-cell--ready { background:#f0fdf4; border-color:#15803d; }
+  .bingo-cell--marked { background:#e2e8f0; border-color:#94a3b8; box-shadow:none; }
+  .bingo-cell--latest { background:#fff1f2; border-color:#be123c; box-shadow:0 2px 0 #be123c; }
+  .bingo-cell--missed { background:#fffbeb; border-color:#b45309; }
+  .bingo-cell--winning { background:#fef3c7; border-color:#854d0e; box-shadow:none; }
+  .bingo-cell--pending { background:#e0f2fe; border-color:#0284c7; }
+  button, [role="button"] { -webkit-tap-highlight-color:transparent; touch-action: manipulation; }
+  button:not(:disabled):active, [role="button"]:active { transform:scale(.98); }
+  [class*="transition-all"] { transition-property:transform, opacity !important; transition-duration:90ms !important; }
+  .game-bg-pattern { background-size:32px 32px; }
+}
+@media (hover:none) {
+  .bingo-cell:hover, .btn-arcade-green:hover, .btn-arcade-purple:hover,
+  .skribbl-btn-blue:hover, .skribbl-btn-orange:hover, .skribbl-btn-green:hover, .skribbl-btn-yellow:hover {
+    transform:none;
+  }
+  .bingo-cell:not(:disabled):active {transform:scale(.97)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .animate-pop, .bingo-reaction {animation:none !important}
+}
+@media (max-width: 1023px), (pointer:coarse) {
+  body, .font-game { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+}
