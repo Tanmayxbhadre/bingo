@@ -4,14 +4,16 @@ import App from './App.jsx';
 import './index.css';
 import { poki } from './services/pokiService.js';
 
-// Initialize Poki SDK if embedded on Poki platform
-poki.init().catch(() => {});
+// Keep rendering independent of a slow/blocked ad CDN. Handle either ordering
+// of the async SDK and this module without losing the existing integration.
+if (window.PokiSDK) poki.init().catch(() => {});
+else document.getElementById('poki-sdk')?.addEventListener('load', () => {
+  poki.init().catch(() => {});
+}, { once: true });
 
 // Register service worker for PWA offline shell & fast caching
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

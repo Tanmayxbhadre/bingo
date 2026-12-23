@@ -10,8 +10,8 @@ export function SkribblLogo({ size = 'large' }) {
       aria-label="Bingo.io"
     >
       <div
-        className={`flex items-center space-x-1 sm:space-x-1.5 font-black tracking-wider transition-transform duration-200 group-hover:scale-105 ${
-          isLarge ? 'text-5xl sm:text-7xl' : 'text-2xl sm:text-3.5xl'
+        className={`flex items-center ${isLarge ? 'space-x-1' : 'space-x-0.5'} sm:space-x-1.5 font-black tracking-wider transition-transform duration-200 group-hover:scale-105 ${
+          isLarge ? 'text-5xl sm:text-7xl' : 'text-base sm:text-3.5xl'
         }`}
         style={{
           filter: 'drop-shadow(0 8px 0 #072b4d) drop-shadow(0 14px 22px rgba(7,43,77,0.5))',
@@ -54,7 +54,7 @@ export function SkribblLogo({ size = 'large' }) {
         </span>
         {/* .io pill badge */}
         <span
-          className="bg-gradient-to-b from-yellow-300 via-amber-400 to-yellow-500 text-yellow-950 font-black px-2.5 sm:px-3 py-0.5 rounded-2xl ml-1.5 border-3 border-[#072b4d] shadow-[0_3px_0_#072b4d] transform rotate-3 inline-block group-hover:rotate-6 transition-transform"
+          className={`bg-gradient-to-b from-yellow-300 via-amber-400 to-yellow-500 text-yellow-950 font-black ${isLarge ? "px-2.5" : "px-1.5"} sm:px-3 py-0.5 rounded-2xl ml-1.5 border-3 border-[#072b4d] shadow-[0_3px_0_#072b4d] transform rotate-3 inline-block group-hover:rotate-6 transition-transform`}
           style={{
             fontSize: isLarge ? '0.45em' : '0.55em',
             letterSpacing: '1px',

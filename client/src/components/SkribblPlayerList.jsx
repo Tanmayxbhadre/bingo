@@ -13,7 +13,7 @@ export function SkribblPlayerList() {
       <div className="flex items-center justify-between pb-3 border-b-2 border-slate-200 mb-3 px-1">
         <span className="font-black text-sm text-[#072847] uppercase tracking-wide flex items-center space-x-1.5">
           <span>👥 Players</span>
-          <span className="bg-sky-100 text-[#0284c7] text-xs px-2 py-0.2 rounded-full border border-sky-300">
+          <span className="bg-sky-100 text-[#0369a1] text-xs px-2 py-0.2 rounded-full border border-sky-300">
             {players.length}
           </span>
         </span>
@@ -23,7 +23,7 @@ export function SkribblPlayerList() {
       </div>
 
       {/* Players List */}
-      <div className="space-y-2.5 overflow-y-auto pr-0.5 flex-1">
+      <div role="list" aria-label="Players in this room" className="space-y-2.5 overflow-y-auto pr-0.5 flex-1">
         {players.map((p, index) => {
           const isMe = p.sessionToken === sessionToken;
           const isGameOver = roomState?.status === 'game_over' || Boolean(roomState?.winner);
@@ -33,6 +33,7 @@ export function SkribblPlayerList() {
 
           return (
             <div
+              role="listitem"
               key={p.sessionToken}
               className={`p-3 rounded-2xl border-3 transition-all ${
                 isWinner
@@ -42,11 +43,11 @@ export function SkribblPlayerList() {
                   : isMe
                   ? 'bg-gradient-to-r from-blue-50 to-sky-50 border-blue-400 shadow-sm'
                   : 'bg-white border-slate-300 hover:border-slate-400'
-              } ${!p.isOnline ? 'opacity-40' : ''}`}
+              } ${!p.isOnline ? 'border-dashed' : ''}`}
             >
               {/* Top row: Avatar, Name, Rank, Turn */}
               <div className="flex items-center space-x-2.5">
-                <span className="text-xs font-black text-slate-400 w-4 text-center">
+                <span className="text-xs font-black text-slate-600 w-4 text-center">
                   #{index + 1}
                 </span>
 
@@ -65,7 +66,7 @@ export function SkribblPlayerList() {
                       </span>
                     )}
                     {isMe && (
-                      <span className="text-[9px] bg-[#0284c7] text-white font-black px-1.5 py-0.2 rounded-md flex-shrink-0">
+                      <span className="text-[9px] bg-[#0369a1] text-white font-black px-1.5 py-0.2 rounded-md flex-shrink-0">
                         YOU
                       </span>
                     )}
@@ -87,12 +88,12 @@ export function SkribblPlayerList() {
                         <span>WINNER</span>
                       </span>
                     ) : isTurn ? (
-                      <span className="bg-emerald-500 text-white font-black text-[10px] px-2 py-0.5 rounded-md flex items-center space-x-1 animate-pulse shadow-sm">
+                      <span className="bg-emerald-700 text-white font-black text-[10px] px-2 py-0.5 rounded-md flex items-center space-x-1 animate-pulse shadow-sm">
                         <span>✏️</span>
                         <span>CALLING NOW</span>
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-400 font-bold">
+                      <span className="text-[10px] text-slate-600 font-bold">
                         {p.isOnline ? 'Waiting...' : 'Offline'}
                       </span>
                     )}
@@ -105,7 +106,7 @@ export function SkribblPlayerList() {
                 className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-between"
                 aria-label={`${p.name} has ${count} of 5 lines completed`}
               >
-                <div className="flex items-center space-x-1">
+                <div aria-hidden="true" className="flex items-center space-x-1">
                   {[0, 1, 2, 3, 4].map((starIdx) => (
                     <span
                       key={starIdx}
@@ -133,20 +134,20 @@ export function SkribblPlayerList() {
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>Winning Lines:</span>
           </span>
-          <span className="text-slate-400">Total 12</span>
+          <span className="text-slate-600">Total 12</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-black">
           <div className="bg-sky-50 rounded-lg p-1 border border-sky-200">
             <span className="block text-sky-700">Rows (5)</span>
-            <span className="text-slate-400 font-semibold">━ ━ ━</span>
+            <span className="text-slate-600 font-semibold">━ ━ ━</span>
           </div>
           <div className="bg-sky-50 rounded-lg p-1 border border-sky-200">
             <span className="block text-sky-700">Cols (5)</span>
-            <span className="text-slate-400 font-semibold">┃ ┃ ┃</span>
+            <span className="text-slate-600 font-semibold">┃ ┃ ┃</span>
           </div>
           <div className="bg-sky-50 rounded-lg p-1 border border-sky-200">
             <span className="block text-sky-700">Diags (2)</span>
-            <span className="text-slate-400 font-semibold">✕</span>
+            <span className="text-slate-600 font-semibold">✕</span>
           </div>
         </div>
       </div>

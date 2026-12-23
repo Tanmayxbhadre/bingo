@@ -48,13 +48,13 @@ export class BingoEngine {
     const seen = new Set();
     for (const cell of cells) {
       if (
-        typeof cell.number !== 'number' ||
+        !Number.isInteger(cell?.number) ||
         cell.number < GAME_CONFIG.MIN_NUMBER ||
         cell.number > GAME_CONFIG.MAX_NUMBER
       ) {
         return {
           valid: false,
-          reason: `Number ${cell.number} is out of range [${GAME_CONFIG.MIN_NUMBER}, ${GAME_CONFIG.MAX_NUMBER}]`,
+          reason: `Number ${cell?.number} is out of range [${GAME_CONFIG.MIN_NUMBER}, ${GAME_CONFIG.MAX_NUMBER}]`,
         };
       }
       if (seen.has(cell.number)) {
@@ -161,7 +161,7 @@ export class BingoEngine {
    */
   static canCallNumber(number, calledNumbersSet) {
     if (
-      typeof number !== 'number' ||
+      !Number.isInteger(number) ||
       number < GAME_CONFIG.MIN_NUMBER ||
       number > GAME_CONFIG.MAX_NUMBER
     ) {

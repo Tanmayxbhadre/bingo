@@ -6,31 +6,40 @@ import { sounds } from '../services/soundEffects.js';
 const REACTION_LIST = ['🔥', '🎉', '🎯', '😎', '😂', '😱', '👏', '⭐', '💥', '🥳'];
 
 export function SkribblChat({ calledNumbers = [] }) {
-  const { roomState, sendChatMessage, sendReaction, sessionToken } = useGame();
+  const { roomState, sendChatMessage, sendReaction, connected } = useGame();
   const [chatInput, setChatInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const sendingRef = useRef(false);
+  const followLatest = useRef(true);
   const scrollRef = useRef(null);
 
   const messages = roomState?.chatMessages || [];
   const recentCalled = [...calledNumbers].reverse().slice(0, 10);
 
   useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && followLatest.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
 
   const handleSend = async (e) => {
     e?.preventDefault();
-    if (!chatInput.trim() || isSending) return;
+    if (!chatInput.trim() || sendingRef.current || !connected) return;
+    const pendingText = chatInput;
+    sendingRef.current = true;
+    setSendError('');
 
     try {
       setIsSending(true);
       sounds.playPop();
-      await sendChatMessage(chatInput.trim());
-      setChatInput('');
+      await sendChatMessage(pendingText.trim());
+      setChatInput(current => current === pendingText ? '' : current);
+      followLatest.current = true;
     } catch (err) {
+      setSendError(err?.message || 'Message not sent. Please try again.');
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -44,18 +53,18 @@ export function SkribblChat({ calledNumbers = [] }) {
     <div className="w-full lg:w-80 bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847] p-4 flex flex-col min-h-[460px]">
       {/* Called Numbers Strip */}
       <div className="bg-white rounded-2xl p-2.5 border-2 border-slate-200 mb-3 shadow-inner">
-        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5 flex justify-between items-center">
+        <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex justify-between items-center">
           <span className="flex items-center space-x-1">
             <span>🎯 Numbers Called</span>
-            <span className="bg-sky-100 text-[#0284c7] font-black px-1.5 py-0.2 rounded">
+            <span className="bg-sky-100 text-[#0369a1] font-black px-1.5 py-0.2 rounded">
               {calledNumbers.length}/25
             </span>
           </span>
-          <span className="text-[9px] text-slate-400">Latest First</span>
+          <span className="text-[9px] text-slate-600">Latest First</span>
         </div>
         <div className="flex items-center space-x-1.5 overflow-x-auto py-1 scrollbar-thin">
           {recentCalled.length === 0 ? (
-            <span className="text-[11px] text-slate-400 italic py-1">No numbers called yet</span>
+            <span className="text-[11px] text-slate-600 italic py-1">No numbers called yet</span>
           ) : (
             recentCalled.map((num, idx) => (
               <span
@@ -76,10 +85,16 @@ export function SkribblChat({ calledNumbers = [] }) {
       {/* Chat Messages Log */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto space-y-1.5 pr-1 mb-2.5 scrollbar-thin text-xs max-h-56 lg:max-h-64"
+        role="log"
+        aria-label="Room chat"
+        aria-live="polite"
+        aria-relevant="additions text"
+        tabIndex={0}
+        onScroll={(e) => { const el = e.currentTarget; followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}
+        className="flex-1 overflow-y-auto space-y-1.5 pr-1 mb-2.5 scrollbar-thin focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700 text-xs max-h-56 lg:max-h-64"
       >
         {messages.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 italic font-semibold">
+          <div className="text-center py-12 text-slate-600 italic font-semibold">
             Chat with players & celebrate! 💬
           </div>
         ) : (
@@ -109,7 +124,7 @@ export function SkribblChat({ calledNumbers = [] }) {
               <div key={m.id} className="leading-tight break-words py-1 px-2 rounded-xl bg-slate-50/80 border border-slate-100">
                 <span
                   className="font-black mr-1"
-                  style={{ color: m.senderColor || '#0284c7' }}
+                  style={{ color: '#075985' }}
                 >
                   {m.senderName}:
                 </span>
@@ -128,7 +143,8 @@ export function SkribblChat({ calledNumbers = [] }) {
               key={emoji}
               type="button"
               onClick={() => handleQuickReaction(emoji)}
-              className="w-7 h-7 flex-shrink-0 rounded-lg bg-slate-50 hover:bg-yellow-100 active:scale-90 border border-slate-200 hover:border-yellow-400 flex items-center justify-center text-sm transition-transform cursor-pointer"
+              disabled={!connected}
+              className="w-11 h-11 flex-shrink-0 rounded-lg bg-slate-50 hover:bg-yellow-100 active:scale-90 border border-slate-200 hover:border-yellow-400 flex items-center justify-center text-sm transition-transform cursor-pointer"
               title={`React ${emoji}`}
               aria-label={`React ${emoji}`}
             >
@@ -138,6 +154,8 @@ export function SkribblChat({ calledNumbers = [] }) {
         </div>
       </div>
 
+      {sendError && <p role="alert" className="text-sm font-semibold text-red-800 mb-2">{sendError}</p>}
+      {!connected && <p role="status" className="text-sm text-slate-700 mb-2">Reconnecting. Your draft is saved here.</p>}
       {/* Chat Input */}
       <form onSubmit={handleSend} className="flex items-center space-x-1.5">
         <input
@@ -147,13 +165,13 @@ export function SkribblChat({ calledNumbers = [] }) {
           placeholder="Type a message..."
           aria-label="Chat message"
           maxLength={150}
-          className="flex-1 bg-white border-2 border-slate-300 focus:border-[#0284c7] text-[#072847] placeholder-slate-400 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none shadow-inner"
+          className="flex-1 min-w-0 bg-white border-2 border-slate-300 focus:border-[#0284c7] text-[#072847] placeholder-slate-400 rounded-xl px-3 py-2 text-base sm:text-sm font-bold focus:outline-none shadow-inner"
         />
         <button
           type="submit"
-          disabled={!chatInput.trim() || isSending}
+          disabled={!chatInput.trim() || isSending || !connected}
           aria-label="Send chat message"
-          className="skribbl-btn-blue p-2.5 rounded-xl disabled:opacity-50 flex items-center justify-center cursor-pointer shadow-sm"
+          className="skribbl-btn-blue min-w-11 min-h-11 p-2.5 rounded-xl disabled:opacity-50 flex items-center justify-center cursor-pointer shadow-sm"
         >
           <Send className="w-4 h-4" />
         </button>

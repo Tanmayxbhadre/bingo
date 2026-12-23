@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, X, Sparkles } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { SkribblAvatarCustomizer } from './SkribblAvatarCustomizer.jsx';
+import { useDialog } from './useDialog.js';
 import { sounds } from '../services/soundEffects.js';
 import { AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
 
@@ -12,6 +13,8 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
   const [currentAvatarIdx, setCurrentAvatarIdx] = useState(avatarIndex);
   const [currentColor, setCurrentColor] = useState(avatarColor);
 
+  useDialog(isOpen, onClose, "profile-dialog");
+  useEffect(() => { if(isOpen){ setInputName(name); setCurrentAvatarIdx(avatarIndex); setCurrentColor(avatarColor); } }, [isOpen]);
   if (!isOpen) return null;
 
   const handleRandomize = () => {
@@ -33,7 +36,7 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop select-none"
+      id="profile-dialog" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop select-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customize-profile-title"
@@ -44,7 +47,7 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
           type="button"
           onClick={onClose}
           aria-label="Close profile customization"
-          className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#0b2c4d] transition-all cursor-pointer"
+          className="absolute top-4 right-4 min-w-11 min-h-11 flex items-center justify-center p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#0b2c4d] transition-all cursor-pointer"
         >
           <X className="w-5 h-5 stroke-[2.5]" />
         </button>
@@ -74,15 +77,15 @@ export function CustomizeProfileModal({ isOpen, onClose }) {
 
         {/* Name Input */}
         <div>
-          <label className="block text-[11px] font-black uppercase text-slate-500 mb-1 text-center">
+          <label htmlFor="customize-nickname" className="block text-[11px] font-black uppercase text-slate-500 mb-1 text-center">
             Your Nickname:
           </label>
           <input
-            type="text"
+            id="customize-nickname" type="text"
             value={inputName}
             onChange={(e) => setInputName(e.target.value)}
             maxLength={16}
-            placeholder="Enter nickname"
+            aria-label="Your nickname" placeholder="Enter nickname"
             className="w-full bg-white border-3 border-[#0b2c4d] text-[#0b2c4d] placeholder-slate-400 font-black text-center text-lg rounded-2xl py-2.5 shadow-inner focus:outline-none focus:ring-4 focus:ring-yellow-400/50 focus:border-[#0084ff] transition-all"
           />
         </div>

@@ -60,10 +60,10 @@ export function PlayfulBackground() {
       <div className="game-bg-pattern opacity-85" />
 
       {/* 2. Soft Colorful Radiant Light Glow Orbs */}
-      <div className="absolute top-[-10%] left-[10%] w-[550px] h-[550px] bg-yellow-300/25 rounded-full blur-[100px] animate-orb-1" />
-      <div className="absolute top-[28%] right-[-5%] w-[580px] h-[580px] bg-pink-400/20 rounded-full blur-[110px] animate-orb-2" />
-      <div className="absolute bottom-[-10%] left-[25%] w-[550px] h-[550px] bg-cyan-300/30 rounded-full blur-[100px] animate-orb-3" />
-      <div className="absolute top-[45%] left-[-8%] w-[450px] h-[450px] bg-amber-400/20 rounded-full blur-[90px] animate-orb-1" />
+      <div className="hidden sm:block absolute top-[-10%] left-[10%] w-[550px] h-[550px] bg-yellow-300/25 rounded-full blur-[100px] animate-orb-1" />
+      <div className="hidden sm:block absolute top-[28%] right-[-5%] w-[580px] h-[580px] bg-pink-400/20 rounded-full blur-[110px] animate-orb-2" />
+      <div className="hidden sm:block absolute bottom-[-10%] left-[25%] w-[550px] h-[550px] bg-cyan-300/30 rounded-full blur-[100px] animate-orb-3" />
+      <div className="hidden sm:block absolute top-[45%] left-[-8%] w-[450px] h-[450px] bg-amber-400/20 rounded-full blur-[90px] animate-orb-1" />
 
       {/* 3. Floating 3D Bingo Balls drifting around the game arena */}
       <div className="hidden sm:block">

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BingoEngine } from '../../../shared/game-rules/BingoEngine.js';
 import { GAME_CONFIG, ROOM_STATUS } from '../../../shared/constants/gameConstants.js';
 
@@ -14,8 +15,12 @@ export class Room {
     this.createdAt = Date.now();
 
     // Configuration
-    this.turnDurationSec = Math.max(15, Math.min(options.turnDurationSec || GAME_CONFIG.DEFAULT_TURN_TIME_SEC, 90));
-    this.maxPlayers = Math.min(options.maxPlayers || GAME_CONFIG.DEFAULT_MAX_PLAYERS, 24);
+    const bounded = (value, fallback, min, max) => {
+      const n = Number(value);
+      return Number.isFinite(n) && value != null && value !== '' ? Math.max(min, Math.min(Math.trunc(n), max)) : fallback;
+    };
+    this.turnDurationSec = bounded(options.turnDurationSec, GAME_CONFIG.DEFAULT_TURN_TIME_SEC, 15, 90);
+    this.maxPlayers = bounded(options.maxPlayers, GAME_CONFIG.DEFAULT_MAX_PLAYERS, 2, 24);
     this.isPublic = Boolean(options.isPublic);
 
     // Host
@@ -41,6 +46,8 @@ export class Room {
     this.currentCallerSessionToken = null;
 
     this.winner = null;
+    this.roundId = null;
+    this.gameHandlers = {};
     this.chatMessages = [];
     this.lastChatTimestamp = new Map();
 
@@ -71,7 +78,7 @@ export class Room {
     const player = {
       sessionToken,
       socketId,
-      name: (name || 'Player').slice(0, 16).trim(),
+      name: String(name || 'Player').slice(0, 16).trim() || 'Player',
       avatar: avatar ? String(avatar).slice(0, 32) : 'cool',
       color: color || '#55b338',
       isHost,
@@ -149,6 +156,8 @@ export class Room {
 
     player.socketId = newSocketId;
     player.isOnline = true;
+    if (!this.hostSessionToken) this.migrateHost();
+    if (this.status === ROOM_STATUS.PLAYING && !this.turnPlayerSessionToken && !player.isSpectator && this.calledNumbersSet.size < GAME_CONFIG.TOTAL_CELLS) this.advanceTurn();
     return player;
   }
 
@@ -156,20 +165,16 @@ export class Room {
     const player = this.players.get(sessionToken);
     if (!player) return;
 
+    if (!player.isOnline) return;
     player.isOnline = false;
-
+    player.socketId = null;
+    if (this.turnPlayerSessionToken === sessionToken && this.status === ROOM_STATUS.PLAYING) {
+      this.advanceTurn();
+    }
     player.disconnectTimer = setTimeout(() => {
-      this.players.delete(sessionToken);
-      if (this.hostSessionToken === sessionToken) {
-        this.migrateHost();
-      }
-      // If it was this player's turn, advance turn
-      if (this.turnPlayerSessionToken === sessionToken && this.status === ROOM_STATUS.PLAYING) {
-        this.advanceTurn();
-      }
-      if (onExpiredCallback) {
-        onExpiredCallback(sessionToken);
-      }
+      if (player.isOnline || this.players.get(sessionToken) !== player) return;
+      this.removePlayer(sessionToken);
+      if (onExpiredCallback) onExpiredCallback(sessionToken);
     }, GAME_CONFIG.RECONNECT_GRACE_PERIOD_MS);
   }
 
@@ -179,6 +184,7 @@ export class Room {
       clearTimeout(player.disconnectTimer);
     }
     this.players.delete(sessionToken);
+    this.lastChatTimestamp.delete(sessionToken);
 
     if (this.hostSessionToken === sessionToken) {
       this.migrateHost();
@@ -190,18 +196,15 @@ export class Room {
   }
 
   migrateHost() {
-    const onlinePlayers = Array.from(this.players.values()).filter((p) => p.isOnline && !p.isSpectator);
-    if (onlinePlayers.length > 0) {
-      const newHost = onlinePlayers[0];
-      this.hostSessionToken = newHost.sessionToken;
-      newHost.isHost = true;
-    } else {
-      this.hostSessionToken = null;
-    }
+    const humans = [...this.players.values()].filter(p => !p.isBot);
+    const newHost = humans.find(p => p.isOnline && !p.isSpectator)
+      || humans.find(p => p.isOnline) || humans.find(p => !p.isSpectator) || humans[0];
+    this.hostSessionToken = newHost?.sessionToken ?? null;
+    for (const p of this.players.values()) p.isHost = p === newHost;
   }
 
   startGame(onTurnTickOrOptions, onAutoCall, onGameOver, onBotCall) {
-    if (this.status === ROOM_STATUS.PLAYING) return;
+    if (this.status !== ROOM_STATUS.LOBBY) return;
 
     let onTurnTick = onTurnTickOrOptions;
     if (typeof onTurnTickOrOptions === 'object' && onTurnTickOrOptions !== null) {
@@ -211,6 +214,11 @@ export class Room {
       onBotCall = onTurnTickOrOptions.onBotCall;
     }
 
+    const eligible = [...this.players.values()].filter(p => p.isOnline && !p.isSpectator);
+    if (!eligible.length) throw new Error('Not enough players to start');
+    this.clearTurnTimers();
+    this.gameHandlers = { onTurnTick, onAutoCall, onGameOver, onBotCall, onBotMarked: onTurnTickOrOptions?.onBotMarked };
+    this.roundId = randomUUID();
     // Reset game state
     this.calledNumbers = [];
     this.calledNumbersSet = new Set();
@@ -222,6 +230,7 @@ export class Room {
     // Fresh cards for all non-spectator players
     this.turnOrder = [];
     for (const player of this.players.values()) {
+      if (!player.isOnline) { player.isSpectator = true; player.card = null; }
       if (!player.isSpectator) {
         player.card = BingoEngine.generateCard();
         player.completedLines = [];
@@ -244,39 +253,44 @@ export class Room {
 
     this.currentTurnIndex = 0;
     this.turnPlayerSessionToken = this.turnOrder[0];
-    this.startTurnTimer(onTurnTick, onAutoCall, onGameOver, onBotCall);
+    this.scheduleTurn();
+  }
+
+  // Reset each turn's clock independently of delayed marking on other cards.
+  scheduleTurn(remainingSeconds = this.turnDurationSec) {
+    this.clearTurnClock();
+    if (this.status !== ROOM_STATUS.PLAYING || !this.turnPlayerSessionToken ||
+        this.calledNumbersSet.size >= GAME_CONFIG.TOTAL_CELLS) {
+      this.turnTimeRemaining = 0;
+      return;
+    }
+    this.turnTimeRemaining = remainingSeconds;
+    const {onTurnTick, onAutoCall, onGameOver, onBotCall} = this.gameHandlers;
+    this.turnInterval = setInterval(() => {
+      this.turnTimeRemaining--;
+      onTurnTick?.(this.turnTimeRemaining);
+      if (this.turnTimeRemaining <= 0) {
+        this.clearTurnClock();
+        this.handleTurnTimeout(onAutoCall, onGameOver, onBotCall);
+      }
+    }, 1000);
     this.checkAndTriggerBotTurn(onBotCall, onGameOver);
   }
 
   startTurnTimer(onTurnTick, onAutoCall, onGameOver, onBotCall) {
-    this.clearTurnTimers();
-    this.turnTimeRemaining = this.turnDurationSec;
+    this.gameHandlers = {...this.gameHandlers, onTurnTick, onAutoCall, onGameOver, onBotCall};
+    this.scheduleTurn();
+  }
 
-    this.turnInterval = setInterval(() => {
-      this.turnTimeRemaining--;
-      if (onTurnTick) onTurnTick(this.turnTimeRemaining);
-
-      if (this.turnTimeRemaining <= 0) {
-        this.clearTurnTimers();
-        // Time expired! Auto-call a number on active player's behalf
-        this.handleTurnTimeout(onAutoCall, onGameOver, onBotCall);
-      }
-    }, 1000);
+  clearTurnClock() {
+    if (this.turnInterval) clearInterval(this.turnInterval);
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    if (this.botTurnTimeout) clearTimeout(this.botTurnTimeout);
+    this.turnInterval = this.turnTimer = this.botTurnTimeout = null;
   }
 
   clearTurnTimers() {
-    if (this.turnInterval) {
-      clearInterval(this.turnInterval);
-      this.turnInterval = null;
-    }
-    if (this.turnTimer) {
-      clearTimeout(this.turnTimer);
-      this.turnTimer = null;
-    }
-    if (this.botTurnTimeout) {
-      clearTimeout(this.botTurnTimeout);
-      this.botTurnTimeout = null;
-    }
+    this.clearTurnClock();
     for (const t of this.botMarkTimeouts) {
       clearTimeout(t);
     }
@@ -349,7 +363,7 @@ export class Room {
     }
 
     const activePlayer = this.players.get(this.turnPlayerSessionToken);
-    if (!activePlayer || !activePlayer.isBot) return;
+    if (!activePlayer?.isBot || !activePlayer.isOnline || this.calledNumbersSet.size >= GAME_CONFIG.TOTAL_CELLS) return;
 
     // Realistic human-like delay (1.2 to 2.2 seconds)
     const thinkingDelay = 1200 + Math.floor(Math.random() * 1000);
@@ -376,9 +390,10 @@ export class Room {
     if (this.status !== ROOM_STATUS.PLAYING) return;
 
     for (const player of this.players.values()) {
-      if (player.isBot && player.card && !player.isWinner) {
+      if (player.isBot && player.card && !player.isWinner && !player.card.find(c => c.number === number)?.marked) {
         const delay = 400 + Math.floor(Math.random() * 600);
         const timeout = setTimeout(() => {
+          this.botMarkTimeouts = this.botMarkTimeouts.filter(t => t !== timeout);
           if (this.status !== ROOM_STATUS.PLAYING) return;
           try {
             const markRes = this.markNumber(player.sessionToken, number);
@@ -397,7 +412,7 @@ export class Room {
     if (this.status !== ROOM_STATUS.PLAYING) return;
 
     const activePlayer = this.players.get(this.turnPlayerSessionToken);
-    if (!activePlayer) {
+    if (!activePlayer?.isOnline) {
       this.advanceTurn();
       return;
     }
@@ -427,8 +442,6 @@ export class Room {
       if (onAutoCall) onAutoCall(result);
       if (result.isWinner && onGameOver) {
         onGameOver(result);
-      } else {
-        this.checkAndTriggerBotTurn(onBotCall, onGameOver);
       }
     }
   }
@@ -451,7 +464,7 @@ export class Room {
     }
 
     const caller = this.players.get(sessionToken);
-    if (!caller) throw new Error('Player not found');
+    if (!caller?.isOnline || caller.isSpectator || !caller.card) throw new Error('Player not active');
 
     // Register call
     this.calledNumbers.push(number);
@@ -493,8 +506,11 @@ export class Room {
       }
     }
 
-    // Advance turn to next player
-    this.advanceTurn();
+    // Once every number has been called, let players finish marking their cards.
+    if (this.calledNumbersSet.size >= GAME_CONFIG.TOTAL_CELLS) {
+      this.turnPlayerSessionToken = null;
+      this.scheduleTurn();
+    } else this.advanceTurn();
 
     const nextPlayer = this.players.get(this.turnPlayerSessionToken);
 
@@ -523,10 +539,13 @@ export class Room {
     }
 
     const player = this.players.get(sessionToken);
-    if (!player || !player.card) {
+    if (!player?.isOnline || player.isSpectator || !player.card) {
       throw new Error('Player or card not found');
     }
 
+    if (player.card.find(c => c.number === number)?.marked) {
+      return { success: true, marked: false, alreadyMarked: true, completedCount: player.completedCount };
+    }
     const markResult = BingoEngine.markNumber(player.card, number);
     if (!markResult.marked) {
       return { success: false, marked: false, reason: 'Number is not on your card' };
@@ -574,21 +593,20 @@ export class Room {
   }
 
   advanceTurn() {
-    if (this.turnOrder.length === 0) return;
-
-    // Filter active online players
-    const activeOnlineTokens = this.turnOrder.filter((tok) => {
-      const p = this.players.get(tok);
-      return p && p.isOnline && !p.isSpectator;
-    });
-
-    if (activeOnlineTokens.length === 0) return;
-
-    const currentIndex = activeOnlineTokens.indexOf(this.turnPlayerSessionToken);
-    const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % activeOnlineTokens.length;
-    this.currentTurnIndex = nextIndex;
-    this.turnPlayerSessionToken = activeOnlineTokens[nextIndex];
-    this.turnTimeRemaining = this.turnDurationSec;
+    if (this.status !== ROOM_STATUS.PLAYING) return;
+    const previous = this.turnOrder.indexOf(this.turnPlayerSessionToken);
+    let next = null;
+    for (let i = 1; i <= this.turnOrder.length; i++) {
+      const index = (previous + i) % this.turnOrder.length;
+      const player = this.players.get(this.turnOrder[index]);
+      if (player?.isOnline && !player.isSpectator) {
+        next = player.sessionToken;
+        this.currentTurnIndex = index;
+        break;
+      }
+    }
+    this.turnPlayerSessionToken = next;
+    this.scheduleTurn();
   }
 
   pauseGame() {
@@ -598,16 +616,36 @@ export class Room {
     return true;
   }
 
-  resumeGame(onTurnTick, onAutoCall, onGameOver) {
+  resumeGame(handlers, onAutoCall, onGameOver) {
     if (this.status !== ROOM_STATUS.PAUSED) return false;
+    if (typeof handlers === 'object' && handlers !== null) this.gameHandlers = handlers;
+    else if (typeof handlers === 'function') this.gameHandlers = {...this.gameHandlers, onTurnTick: handlers, onAutoCall, onGameOver};
     this.status = ROOM_STATUS.PLAYING;
-    this.startTurnTimer(onTurnTick, onAutoCall, onGameOver);
+    if (this.calledNumbersSet.size >= GAME_CONFIG.TOTAL_CELLS) {
+      this.turnPlayerSessionToken = null;
+      this.scheduleTurn();
+    } else if (!this.players.get(this.turnPlayerSessionToken)?.isOnline) {
+      // The paused caller left: a different player gets a full fresh turn.
+      this.advanceTurn();
+    } else {
+      // Pause is not a new turn. Keep its remaining time rather than allowing
+      // repeated pause/resume to replenish the clock indefinitely.
+      this.scheduleTurn(this.turnTimeRemaining);
+    }
+    // Pausing cancelled bot marking timers. Restore all missed marks on resume.
+    for (const number of this.calledNumbers) {
+      this.triggerBotMarking(number, this.gameHandlers.onBotMarked, this.gameHandlers.onGameOver);
+    }
     return true;
   }
 
   resetForNewGame() {
     this.clearTurnTimers();
     this.status = ROOM_STATUS.LOBBY;
+    this.roundId = null;
+    this.turnOrder = [];
+    this.turnPlayerSessionToken = null;
+    this.turnTimeRemaining = this.turnDurationSec;
     this.calledNumbers = [];
     this.calledNumbersSet = new Set();
     this.currentCalledNumber = null;
@@ -704,6 +742,7 @@ export class Room {
     return {
       roomCode: this.code,
       status: this.status,
+      roundId: this.roundId,
       turnDurationSec: this.turnDurationSec,
       turnTimeRemaining: isPlaying ? this.turnTimeRemaining : 0,
       maxPlayers: this.maxPlayers,

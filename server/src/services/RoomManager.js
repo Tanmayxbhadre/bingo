@@ -3,6 +3,7 @@ import { GAME_CONFIG, ROOM_STATUS } from '../../../shared/constants/gameConstant
 
 export class RoomManager {
   constructor() {
+    this.emptySince = new Map(); // roomCode -> first observed time without online humans
     this.rooms = new Map(); // roomCode -> Room
     this.socketToRoom = new Map(); // socketId -> { roomCode, sessionToken }
   }
@@ -36,7 +37,7 @@ export class RoomManager {
 
   /** Looks up an active room by its 6-character code (case-insensitive). */
   getRoom(roomCode) {
-    if (!roomCode) return null;
+    if (typeof roomCode !== 'string' || !roomCode) return null;
     return this.rooms.get(roomCode.toUpperCase().trim()) || null;
   }
 
@@ -44,6 +45,10 @@ export class RoomManager {
     const record = this.socketToRoom.get(socketId);
     if (!record) return null;
     const room = this.rooms.get(record.roomCode);
+    if (!room) {
+      this.socketToRoom.delete(socketId);
+      return null;
+    }
     return { room, sessionToken: record.sessionToken, roomCode: record.roomCode };
   }
 
@@ -72,6 +77,8 @@ export class RoomManager {
     if (room) {
       room.destroy();
       this.rooms.delete(roomCode);
+      this.emptySince.delete(roomCode);
+      for (const [socketId, record] of this.socketToRoom) if (record.roomCode === roomCode) this.socketToRoom.delete(socketId);
     }
   }
 
@@ -79,11 +86,16 @@ export class RoomManager {
   cleanupEmptyRooms() {
     const now = Date.now();
     for (const [code, room] of this.rooms.entries()) {
-      const onlineCount = Array.from(room.players.values()).filter((p) => p.isOnline).length;
-      if (onlineCount === 0 && now - room.createdAt > 300000) {
-        // Empty for > 5 minutes
-        this.deleteRoom(code);
+      const onlineCount = Array.from(room.players.values()).filter((p) => p.isOnline && !p.isBot).length;
+      if (onlineCount > 0) {
+        this.emptySince.delete(code);
+        continue;
       }
+      // Room age is unrelated to disconnection age: an old game still gets its
+      // full reconnect window. Normal disconnect timers remove departed users sooner.
+      const emptySince = this.emptySince.get(code);
+      if (emptySince == null) this.emptySince.set(code, now);
+      else if (now - emptySince >= 300000) this.deleteRoom(code);
     }
   }
 }

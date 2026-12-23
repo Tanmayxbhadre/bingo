@@ -1,9 +1,26 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
-import { SOCKET_EVENTS, AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
+import { SOCKET_EVENTS, AVATARS, SKRIBBL_COLORS, ROOM_STATUS } from '@shared/constants/gameConstants.js';
+import { local, session } from '../services/storage.js';
 import { sounds } from '../services/soundEffects.js';
 
 const GameContext = createContext(null);
+
+// Public player IDs identify UI rows; the server-issued resume key is private.
+function readResumeKey(code) {
+  try { return JSON.parse(session.getItem('bingo_resume') || 'null')?.[code]; } catch { return undefined; }
+}
+function saveResumeKey(result) {
+  if (result?.roomCode && result?.resumeKey) {
+    try { session.setItem('bingo_resume', JSON.stringify({[result.roomCode]: result.resumeKey})); } catch {}
+  }
+}
+function emitAcknowledged(socket, event, payload, callback) {
+  if (!socket?.connected) return callback({success:false,error:'Connection lost. Reconnect and try again.'});
+  socket.timeout(10000).emit(event, payload, (err, result) => {
+    callback(err ? {success:false,error:'The server did not respond. Try again.'} : result);
+  });
+}
 
 /**
  * Maps a player's career win count to their current rank title, badge, and next milestone.
@@ -20,27 +37,34 @@ export function getRankInfo(wins = 0) {
 }
 
 export function GameProvider({ children }) {
-  const [sessionToken, setSessionToken] = useState(() => {
-    let token = sessionStorage.getItem('bingo_session_token');
-    if (!token) {
-      token = 'user_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
-      sessionStorage.setItem('bingo_session_token', token);
+  const [sessionToken] = useState(() => {
+    let token = session.getItem('bingo_session_token');
+    if (!token || token.length > 128 || token.startsWith('bot_')) {
+      session.removeItem('bingo_resume');
+      token = 'user_' + (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).substring(2, 10) + Date.now().toString(36));
+      session.setItem('bingo_session_token', token);
     }
     return token;
   });
 
-  const [name, setName] = useState(() => localStorage.getItem('bingo_name') || 'Player');
+  const [name, setName] = useState(() => (local.getItem('bingo_name') || '').trim().slice(0, 16) || 'Player');
   const [avatarIndex, setAvatarIndex] = useState(() => {
-    const saved = localStorage.getItem('bingo_avatar_idx');
-    return saved !== null ? Number(saved) : 0;
+    const saved = local.getItem('bingo_avatar_idx');
+    return Number.isInteger(Number(saved)) && AVATARS[Number(saved)] ? Number(saved) : 0;
   });
-  const [avatarColor, setAvatarColor] = useState(() => localStorage.getItem('bingo_avatar_color') || SKRIBBL_COLORS[0]);
+  const [avatarColor, setAvatarColor] = useState(() => {
+    const color = local.getItem('bingo_avatar_color');
+    return /^#[0-9a-f]{6}$/i.test(color || '') ? color : SKRIBBL_COLORS[0];
+  });
 
   // Player Career Stats & Win Streak
   const [stats, setStats] = useState(() => {
     try {
-      const saved = localStorage.getItem('bingo_player_stats');
-      if (saved) return JSON.parse(saved);
+      const saved = local.getItem('bingo_player_stats');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && ['played','wins','winStreak','bestStreak','totalLines'].every(k => Number.isSafeInteger(parsed[k]) && parsed[k] >= 0)) return parsed;
+      }
     } catch (e) {}
     return {
       played: 0,
@@ -64,7 +88,11 @@ export function GameProvider({ children }) {
 
   const socketRef = useRef(null);
   const currentRoomCodeRef = useRef(null);
-  const recordedMatchRef = useRef(null);
+  const recordedMatchRef = useRef(session.getItem('bingo_last_round'));
+  const callingRef = useRef(false);
+  const roomRequestRef = useRef(0);
+  const roomSnapshotRef = useRef(null);
+  const statsRef = useRef(stats);
   const nameRef = useRef(name);
   const avatarRef = useRef(currentAvatar);
   const colorRef = useRef(avatarColor);
@@ -80,10 +108,45 @@ export function GameProvider({ children }) {
   }, [avatarColor]);
 
   useEffect(() => {
+    setLastMarkedNumber(null);
+    setFloatingReactions([]);
+  }, [roomState?.roomCode, roomState?.roundId]);
+
+  useEffect(() => {
+    roomSnapshotRef.current = roomState;
     if (roomState?.roomCode) {
       currentRoomCodeRef.current = roomState.roomCode;
     }
   }, [roomState?.roomCode]);
+
+  // The join acknowledgement may be the only state received after a reload.
+  // Apply the same round/stat bookkeeping as live state broadcasts.
+  const acceptRoomState = (updatedState) => {
+    if (!updatedState) return;
+    if (!roomSnapshotRef.current?.isMyTurn && updatedState.isMyTurn) sounds.playTurnAlert();
+    roomSnapshotRef.current = updatedState;
+    setRoomState(updatedState);
+    if (updatedState.turnTimeRemaining !== undefined) setTurnTime(updatedState.turnTimeRemaining);
+
+    if (updatedState.status !== ROOM_STATUS.GAME_OVER || !updatedState.winner || updatedState.isSpectator) return;
+    const matchKey = updatedState.roundId || `${updatedState.roomCode}-${updatedState.winner.sessionToken}-${updatedState.calledNumbers?.length || 0}`;
+    if (recordedMatchRef.current === matchKey) return;
+    recordedMatchRef.current = matchKey;
+    session.setItem('bingo_last_round', matchKey);
+    const isMe = updatedState.winner.sessionToken === sessionToken;
+    const prev = statsRef.current;
+    const streak = isMe ? prev.winStreak + 1 : 0;
+    const nextStats = {
+      played: prev.played + 1,
+      wins: prev.wins + (isMe ? 1 : 0),
+      winStreak: streak,
+      bestStreak: Math.max(prev.bestStreak, streak),
+      totalLines: prev.totalLines + (updatedState.myCompletedCount || 0),
+    };
+    local.setItem('bingo_player_stats', JSON.stringify(nextStats));
+    statsRef.current = nextStats;
+    setStats(nextStats);
+  };
 
   useEffect(() => {
     // In local dev on Vite, connect directly to backend on 4000
@@ -95,7 +158,7 @@ export function GameProvider({ children }) {
     const serverUrl =
       import.meta.env.VITE_SERVER_URL ||
       (isLocalhost
-        ? 'http://localhost:4000'
+        ? (import.meta.env.DEV ? 'http://localhost:4000' : window.location.origin)
         : (typeof window !== 'undefined' &&
            (window.location.origin.includes('trybingo.me') ||
             window.location.origin.includes('onrender.com'))
@@ -109,6 +172,7 @@ export function GameProvider({ children }) {
     });
 
     socketRef.current = socket;
+    const reactionTimers = new Set();
 
     socket.on('connect', () => {
       setConnected(true);
@@ -116,19 +180,28 @@ export function GameProvider({ children }) {
 
       // Rebind to active room if socket reconnected
       const code = currentRoomCodeRef.current;
+      const requestId = roomRequestRef.current;
+      const connectionId = socket.id;
       if (code && sessionToken) {
-        socket.emit(
+        emitAcknowledged(socket,
           SOCKET_EVENTS.JOIN_ROOM,
           {
             roomCode: code,
             sessionToken,
+            resumeKey: readResumeKey(code),
             name: nameRef.current || 'Player',
             avatar: avatarRef.current?.id || 'cool',
             color: colorRef.current || '#55b338',
           },
           (res) => {
+            if (requestId !== roomRequestRef.current || code !== currentRoomCodeRef.current || socket.id !== connectionId) return;
             if (res?.success && res.state) {
-              setRoomState(res.state);
+              saveResumeKey(res);
+              acceptRoomState(res.state);
+            } else {
+              currentRoomCodeRef.current = null;
+              setError(res?.error || 'Could not reconnect to the room');
+              setRoomState(null);
             }
           }
         );
@@ -136,74 +209,23 @@ export function GameProvider({ children }) {
     });
 
     socket.on('disconnect', () => {
+      callingRef.current = false;
       setConnected(false);
     });
 
-    // When host starts game, broadcast ensures all room members re-sync immediately
-    socket.on(SOCKET_EVENTS.START_GAME, () => {
-      const code = currentRoomCodeRef.current;
-      if (code && sessionToken) {
-        socket.emit(
-          SOCKET_EVENTS.JOIN_ROOM,
-          {
-            roomCode: code,
-            sessionToken,
-            name: nameRef.current || 'Player',
-            avatar: avatarRef.current?.id || 'cool',
-            color: colorRef.current || '#55b338',
-          },
-          (res) => {
-            if (res?.success && res.state) {
-              setRoomState(res.state);
-            }
-          }
-        );
-      }
+    // ROOM_UPDATED delivers the authoritative personal state; do not rejoin on every start.
+    socket.on(SOCKET_EVENTS.ERROR, message => {
+      // A superseded tab must not automatically reclaim the new socket.
+      try { session.removeItem('bingo_resume'); } catch {}
+      currentRoomCodeRef.current = null;
+      roomRequestRef.current += 1;
+      setRoomState(null);
+      setError(typeof message === 'string' ? message : 'Room connection lost.');
     });
 
     socket.on(SOCKET_EVENTS.ROOM_UPDATED, (updatedState) => {
-      setRoomState((prevState) => {
-        if (!prevState?.isMyTurn && updatedState.isMyTurn) {
-          sounds.playTurnAlert();
-        }
-        return updatedState;
-      });
-      if (updatedState.turnTimeRemaining !== undefined) {
-        setTurnTime(updatedState.turnTimeRemaining);
-      }
-
-      // Automatically track career stats and win streaks on match end
-      if (updatedState.winner && (updatedState.status === 'game_over' || updatedState.winner)) {
-        const matchKey = `${updatedState.roomCode}-${updatedState.winner.sessionToken}-${updatedState.calledNumbers?.length || 0}`;
-        if (recordedMatchRef.current !== matchKey) {
-          recordedMatchRef.current = matchKey;
-          const isMe = updatedState.winner.sessionToken === sessionToken;
-
-          setStats((prev) => {
-            const newPlayed = prev.played + 1;
-            const newWins = isMe ? prev.wins + 1 : prev.wins;
-            const newStreak = isMe ? prev.winStreak + 1 : 0;
-            const newBest = Math.max(prev.bestStreak, newStreak);
-            const newLines = prev.totalLines + (updatedState.myCompletedCount || 0);
-
-            const nextStats = {
-              played: newPlayed,
-              wins: newWins,
-              winStreak: newStreak,
-              bestStreak: newBest,
-              totalLines: newLines,
-            };
-            try {
-              localStorage.setItem('bingo_player_stats', JSON.stringify(nextStats));
-            } catch (e) {}
-            return nextStats;
-          });
-        }
-      } else if (updatedState.status === 'playing' || updatedState.status === 'lobby') {
-        if (!updatedState.winner) {
-          recordedMatchRef.current = null;
-        }
-      }
+      if (currentRoomCodeRef.current !== updatedState.roomCode) return;
+      acceptRoomState(updatedState);
     });
 
     socket.on('turn_tick', ({ timeRemaining }) => {
@@ -225,12 +247,6 @@ export function GameProvider({ children }) {
       sounds.playJoin();
     });
 
-    socket.on(SOCKET_EVENTS.GAME_OVER, (data) => {
-      if (data.winner) {
-        sounds.playWin();
-      }
-    });
-
     socket.on(SOCKET_EVENTS.CHAT_MESSAGE, (msg) => {
       setRoomState((prev) => {
         if (!prev) return prev;
@@ -245,15 +261,22 @@ export function GameProvider({ children }) {
 
     // Real-time floating emoji reaction
     socket.on(SOCKET_EVENTS.REACTION_EMOJI, (reaction) => {
+      if (!currentRoomCodeRef.current) return;
       sounds.playReaction();
       setFloatingReactions((prev) => [...prev.slice(-15), reaction]);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        reactionTimers.delete(timer);
         setFloatingReactions((prev) => prev.filter((r) => r.id !== reaction.id));
       }, 2400);
+      reactionTimers.add(timer);
     });
 
     return () => {
+      roomRequestRef.current += 1;
+      for (const timer of reactionTimers) clearTimeout(timer);
+      socket.removeAllListeners();
       socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
     };
   }, [sessionToken]);
 
@@ -262,20 +285,23 @@ export function GameProvider({ children }) {
     let updatedAvatarId = currentAvatar.id;
     let updatedColor = avatarColor;
 
-    if (newName !== undefined) {
+    if (typeof newName === 'string') {
       const trimmed = newName.slice(0, 16);
+      nameRef.current = trimmed;
       setName(trimmed);
-      localStorage.setItem('bingo_name', trimmed);
+      local.setItem('bingo_name', trimmed);
       updatedName = trimmed;
     }
     if (newAvatarIdx !== undefined && AVATARS[newAvatarIdx]) {
+      avatarRef.current = AVATARS[newAvatarIdx];
       setAvatarIndex(newAvatarIdx);
-      localStorage.setItem('bingo_avatar_idx', String(newAvatarIdx));
+      local.setItem('bingo_avatar_idx', String(newAvatarIdx));
       updatedAvatarId = AVATARS[newAvatarIdx].id;
     }
-    if (newColor !== undefined) {
+    if (typeof newColor === 'string' && /^#[0-9a-f]{6}$/i.test(newColor)) {
+      colorRef.current = newColor;
       setAvatarColor(newColor);
-      localStorage.setItem('bingo_avatar_color', newColor);
+      local.setItem('bingo_avatar_color', newColor);
       updatedColor = newColor;
     }
 
@@ -298,20 +324,23 @@ export function GameProvider({ children }) {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject(new Error('Socket not connected'));
       setError(null);
+      const requestId = ++roomRequestRef.current;
 
-      socketRef.current.emit(
+      emitAcknowledged(socketRef.current,
         SOCKET_EVENTS.CREATE_ROOM,
         {
           sessionToken,
-          name: name.trim() || 'Player',
-          avatar: currentAvatar.id,
-          color: avatarColor,
+          name: nameRef.current.trim() || 'Player',
+          avatar: avatarRef.current?.id || currentAvatar.id,
+          color: colorRef.current || avatarColor,
           options,
         },
         (res) => {
+          if (requestId !== roomRequestRef.current) return reject(new Error('Room request cancelled.'));
           if (res?.success) {
             currentRoomCodeRef.current = res.roomCode;
-            setRoomState(res.state);
+            saveResumeKey(res);
+            acceptRoomState(res.state);
             resolve(res);
           } else {
             setError(res?.error || 'Failed to create room');
@@ -326,8 +355,9 @@ export function GameProvider({ children }) {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject(new Error('Socket not connected'));
       setError(null);
+      const requestId = ++roomRequestRef.current;
 
-      socketRef.current.emit(
+      emitAcknowledged(socketRef.current,
         SOCKET_EVENTS.CREATE_BOT_GAME,
         {
           sessionToken,
@@ -336,9 +366,11 @@ export function GameProvider({ children }) {
           color: colorRef.current || avatarColor,
         },
         (res) => {
+          if (requestId !== roomRequestRef.current) return reject(new Error('Room request cancelled.'));
           if (res?.success) {
             currentRoomCodeRef.current = res.roomCode;
-            setRoomState(res.state);
+            saveResumeKey(res);
+            acceptRoomState(res.state);
             resolve(res);
           } else {
             setError(res?.error || 'Failed to start bot game');
@@ -352,7 +384,7 @@ export function GameProvider({ children }) {
   const addBot = () => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject(new Error('Socket not connected'));
-      socketRef.current.emit(SOCKET_EVENTS.ADD_BOT, {}, (res) => {
+      emitAcknowledged(socketRef.current, SOCKET_EVENTS.ADD_BOT, {}, (res) => {
         if (res?.success) {
           resolve(res);
         } else {
@@ -363,24 +395,29 @@ export function GameProvider({ children }) {
     });
   };
 
-  const joinRoom = (code) => {
+  const joinRoom = (code, {requireLobby = false} = {}) => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject(new Error('Socket not connected'));
       setError(null);
+      const requestId = ++roomRequestRef.current;
 
-      socketRef.current.emit(
+      emitAcknowledged(socketRef.current,
         SOCKET_EVENTS.JOIN_ROOM,
         {
           roomCode: code.toUpperCase().trim(),
           sessionToken,
-          name: name.trim() || 'Player',
-          avatar: currentAvatar.id,
-          color: avatarColor,
+          resumeKey: readResumeKey(code.toUpperCase().trim()),
+          requireLobby,
+          name: nameRef.current.trim() || 'Player',
+          avatar: avatarRef.current?.id || currentAvatar.id,
+          color: colorRef.current || avatarColor,
         },
         (res) => {
+          if (requestId !== roomRequestRef.current) return reject(new Error('Room request cancelled.'));
           if (res?.success) {
             currentRoomCodeRef.current = res.roomCode;
-            setRoomState(res.state);
+            saveResumeKey(res);
+            acceptRoomState(res.state);
             resolve(res);
           } else {
             setError(res?.error || 'Failed to join room');
@@ -392,8 +429,11 @@ export function GameProvider({ children }) {
   };
 
   const leaveRoom = () => {
+    roomRequestRef.current += 1;
+    callingRef.current = false;
     currentRoomCodeRef.current = null;
-    if (socketRef.current) {
+    try { session.removeItem('bingo_resume'); } catch {}
+    if (socketRef.current?.connected) {
       socketRef.current.emit(SOCKET_EVENTS.LEAVE_ROOM);
     }
     setRoomState(null);
@@ -403,7 +443,7 @@ export function GameProvider({ children }) {
   const startGame = () => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject();
-      socketRef.current.emit(SOCKET_EVENTS.START_GAME, {}, (res) => {
+      emitAcknowledged(socketRef.current, SOCKET_EVENTS.START_GAME, {}, (res) => {
         if (res?.success) resolve();
         else {
           setError(res?.error || 'Could not start game');
@@ -413,76 +453,38 @@ export function GameProvider({ children }) {
     });
   };
 
-  // Call number (when it's your turn)
-  const callNumber = (number) => {
-    return new Promise((resolve, reject) => {
-      if (!socketRef.current) return reject();
-      sounds.playPop();
-
-      // Optimistic local update: mark caller's own cell immediately with 0ms delay!
-      setRoomState((prev) => {
-        if (!prev || !prev.myCard) return prev;
-        const updatedCard = prev.myCard.map((c) =>
-          c.number === number ? { ...c, marked: true } : c
-        );
-        return {
-          ...prev,
-          currentCalledNumber: number,
-          calledNumbers: prev.calledNumbers?.includes(number)
-            ? prev.calledNumbers
-            : [...(prev.calledNumbers || []), number],
-          myCard: updatedCard,
-        };
-      });
-
-      socketRef.current.emit(SOCKET_EVENTS.CALL_NUMBER, { number }, (res) => {
-        if (res?.success) {
-          resolve(res);
-        } else {
-          setError(res?.error || 'Could not call number');
-          reject(new Error(res?.error));
-        }
-      });
+  // Do not stamp local cards until the authoritative server accepts the move.
+  const callNumber = (number) => new Promise((resolve, reject) => {
+    if (callingRef.current) return resolve();
+    callingRef.current = true;
+    emitAcknowledged(socketRef.current, SOCKET_EVENTS.CALL_NUMBER, { number }, (res) => {
+      callingRef.current = false;
+      if (res?.success) { setError(null); resolve(res); }
+      else { setError(res?.error || 'Could not call number'); reject(new Error(res?.error)); }
     });
-  };
+  });
 
-  // Mark number (opponent clicked called number on their card)
-  const markNumber = (number) => {
-    return new Promise((resolve, reject) => {
-      if (!socketRef.current) return reject();
-      sounds.playMark();
-
-      // Optimistic local update: mark cell immediately with 0ms delay!
-      setRoomState((prev) => {
-        if (!prev || !prev.myCard) return prev;
-        const updatedCard = prev.myCard.map((c) =>
-          c.number === number ? { ...c, marked: true } : c
-        );
-        return {
-          ...prev,
-          myCard: updatedCard,
-        };
-      });
-
-      socketRef.current.emit(SOCKET_EVENTS.MARK_NUMBER, { number }, (res) => {
-        if (res?.success) {
-          resolve(res);
-        } else {
-          setError(res?.error || 'Could not mark number');
-          reject(new Error(res?.error));
-        }
-      });
+  const markNumber = (number) => new Promise((resolve, reject) => {
+    emitAcknowledged(socketRef.current, SOCKET_EVENTS.MARK_NUMBER, { number }, (res) => {
+      if (res?.success) { setError(null); resolve(res); }
+      else { setError(res?.error || 'Could not mark number'); reject(new Error(res?.error)); }
     });
-  };
+  });
 
-  const pauseGame = () => socketRef.current?.emit(SOCKET_EVENTS.PAUSE_GAME);
-  const resumeGame = () => socketRef.current?.emit(SOCKET_EVENTS.RESUME_GAME);
-  const playAgain = () => socketRef.current?.emit(SOCKET_EVENTS.PLAY_AGAIN);
+  const gameAction = (event) => new Promise((resolve, reject) => {
+    emitAcknowledged(socketRef.current, event, {}, res => {
+      if (res?.success) { setError(null); resolve(res); }
+      else { setError(res?.error || 'Game action failed'); reject(new Error(res?.error)); }
+    });
+  });
+  const pauseGame = () => gameAction(SOCKET_EVENTS.PAUSE_GAME);
+  const resumeGame = () => gameAction(SOCKET_EVENTS.RESUME_GAME);
+  const playAgain = () => gameAction(SOCKET_EVENTS.PLAY_AGAIN);
 
   const sendChatMessage = (text) => {
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject();
-      socketRef.current.emit(SOCKET_EVENTS.CHAT_MESSAGE, { text }, (res) => {
+      emitAcknowledged(socketRef.current, SOCKET_EVENTS.CHAT_MESSAGE, { text }, (res) => {
         if (res?.success) resolve();
         else reject(new Error(res?.error || 'Chat failed'));
       });
@@ -491,7 +493,7 @@ export function GameProvider({ children }) {
 
   const fetchPublicRooms = () => {
     if (!socketRef.current) return;
-    socketRef.current.emit(SOCKET_EVENTS.LIST_PUBLIC_ROOMS, {}, (res) => {
+    emitAcknowledged(socketRef.current, SOCKET_EVENTS.LIST_PUBLIC_ROOMS, {}, (res) => {
       if (res?.success) {
         setPublicRooms(res.rooms || []);
       }
@@ -499,7 +501,7 @@ export function GameProvider({ children }) {
   };
 
   const sendReaction = (emoji) => {
-    if (!socketRef.current) return;
+    if (!socketRef.current?.connected) return;
     socketRef.current.emit(SOCKET_EVENTS.REACTION_EMOJI, { emoji });
   };
 

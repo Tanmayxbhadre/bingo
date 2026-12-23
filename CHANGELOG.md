@@ -1,5 +1,14 @@
 # Changelog
 
+## Gameplay reliability and mobile audit (2026-12-23)
+
+- Fixed repeated turn timeouts, disconnect and host migration, solo bot lifecycle, pause/resume, rejected move handling, and rematch state.
+- Added private resume keys, per-round identifiers, and integer validation.
+- Improved phone header, board sizing, compact home profile, scrollable dialogs, keyboard focus and reduced-motion behavior.
+- Network-first PWA navigation avoids stale-client deployments.
+- Patched dependency advisories; Node 20+ required. Tests: 110 (38 files); CI targets Node 22 and 24.
+
+
 All notable changes to **Bingo.io** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

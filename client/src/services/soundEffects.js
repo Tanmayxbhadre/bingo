@@ -1,7 +1,9 @@
+import { local } from './storage.js';
 class SoundEffects {
   constructor() {
     this.ctx = null;
-    this.isMuted = localStorage.getItem('bingo_muted') === 'true';
+    this.userMuted = local.getItem('bingo_muted') === 'true';
+    this.adSuspensions = 0;
 
     if (typeof window !== 'undefined') {
       const unlock = () => {
@@ -12,34 +14,39 @@ class SoundEffects {
     }
   }
 
+  get isMuted() { return this.userMuted || this.adSuspensions > 0; }
+
   init() {
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
+    try {
+      if (!this.ctx && typeof window !== 'undefined') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
       }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      if (this.ctx?.state === 'suspended') {
+        Promise.resolve(this.ctx.resume()).catch(() => {});
+      }
+    } catch {
+      // Denied or exhausted audio contexts must never interrupt a game action.
     }
   }
 
-  /** Toggles global audio mute state and persists preference to localStorage. */
-  toggleMute() {
-    this.isMuted = !this.isMuted;
-    try {
-      localStorage.setItem('bingo_muted', String(this.isMuted));
-    } catch (e) {}
-    return this.isMuted;
-  }
+  toggleMute() { return this.setMuted(!this.userMuted); }
 
-  /** Explicitly sets global audio mute state (used during Poki ad breaks). */
   setMuted(muted) {
-    this.isMuted = Boolean(muted);
-    try {
-      localStorage.setItem('bingo_muted', String(this.isMuted));
-    } catch (e) {}
-    return this.isMuted;
+    this.userMuted = Boolean(muted);
+    local.setItem('bingo_muted', String(this.userMuted));
+    return this.userMuted;
+  }
+
+  // An ad is a temporary audio suspension, not a change to the user's saved
+  // preference. Reference-counting also handles overlapping SDK callbacks.
+  suspendForAd() {
+    this.adSuspensions += 1;
+    let released = false;
+    return () => {
+      if (!released) this.adSuspensions = Math.max(0, this.adSuspensions - 1);
+      released = true;
+    };
   }
 
   /** Triggers mobile haptic vibration feedback when supported by the browser. */

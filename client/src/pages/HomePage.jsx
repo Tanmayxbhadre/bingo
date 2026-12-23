@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, PlusCircle, ArrowRight, Globe, HelpCircle, Sparkles, Volume2, VolumeX, Share2, Bot } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
+import { CharacterAvatar } from '../components/CharacterAvatar.jsx';
 import { SkribblLogo } from '../components/SkribblLogo.jsx';
 import { SkribblAvatarCustomizer } from '../components/SkribblAvatarCustomizer.jsx';
 import { PlayerStatsCard } from '../components/PlayerStatsCard.jsx';
 import { AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
+import { useDialog } from '../components/useDialog.js';
 import { sounds } from '../services/soundEffects.js';
 
 export function HomePage() {
@@ -34,15 +36,20 @@ export function HomePage() {
   const [showPublicModal, setShowPublicModal] = useState(false);
   const [turnDuration, setTurnDuration] = useState(45);
   const [maxPlayers, setMaxPlayers] = useState(8);
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showCustomization, setShowCustomization] = useState(false);
+  const [shareNotice, setShareNotice] = useState('');
 
   const navigate = useNavigate();
+  useDialog(showCreateModal, () => setShowCreateModal(false), 'create-room-dialog');
+  useDialog(showPublicModal, () => setShowPublicModal(false), 'public-rooms-dialog');
+  useDialog(showRulesModal, () => setShowRulesModal(false), 'game-rules-dialog');
 
   useEffect(() => {
     fetchPublicRooms();
-  }, []);
+  }, [connected]);
 
   // Global keyboard shortcuts (M to mute)
   useEffect(() => {
@@ -92,12 +99,15 @@ export function HomePage() {
       sounds.playPop();
       updateProfile(inputName.trim() || 'Player', currentAvatarIdx, currentColor);
 
-      if (publicRooms.length > 0) {
-        const targetRoom = publicRooms[0];
-        const res = await joinRoom(targetRoom.code);
-        if (res?.success) {
-          navigate(`/room/${res.roomCode}`);
-          return;
+      for (const targetRoom of publicRooms) {
+        try {
+          const res = await joinRoom(targetRoom.code, {requireLobby: true});
+          if (res?.success) {
+            navigate(`/room/${res.roomCode}`);
+            return;
+          }
+        } catch (err) {
+          if (!/Room (not found|is full|already started)/i.test(err.message)) throw err;
         }
       }
 
@@ -177,9 +187,9 @@ export function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 text-slate-800 select-none relative z-10">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-3 sm:p-5 text-slate-800 select-none relative z-10">
       {/* Top Floating Controls Bar */}
-      <header className="fixed top-3 right-3 sm:top-4 sm:right-5 z-40 flex items-center space-x-2">
+      <header className="self-end sm:fixed sm:top-4 sm:right-5 z-40 flex items-center space-x-2 mb-2 sm:mb-0">
         {/* Rules Guide Button */}
         <button
           type="button"
@@ -187,10 +197,10 @@ export function HomePage() {
             sounds.playPop();
             setShowRulesModal(true);
           }}
-          className="bg-white/90 hover:bg-white text-[#072847] p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer"
-          title="How to Play / Rules"
+          className="bg-white/90 hover:bg-white text-[#072847] min-h-11 min-w-11 p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer"
+          aria-label="How to Play" title="How to Play / Rules"
         >
-          <HelpCircle className="w-4 h-4 text-[#0284c7] stroke-[2.5]" />
+          <HelpCircle className="w-4 h-4 text-[#0369a1] stroke-[2.5]" />
           <span className="hidden sm:inline">How to Play</span>
         </button>
 
@@ -198,19 +208,20 @@ export function HomePage() {
         <button
           type="button"
           onClick={toggleSound}
-          className={`p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer ${
+          className={`min-h-11 min-w-11 p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer ${
             isMuted
               ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
               : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
           }`}
-          title={isMuted ? 'Unmute Sound FX (M)' : 'Mute Sound FX (M)'}
+          aria-label={isMuted ? 'Unmute sound' : 'Mute sound'} title={isMuted ? 'Unmute Sound FX (M)' : 'Mute Sound FX (M)'}
         >
           {isMuted ? <VolumeX className="w-4 h-4 stroke-[2.5]" /> : <Volume2 className="w-4 h-4 text-emerald-700 stroke-[2.5]" />}
           <span className="hidden sm:inline">{isMuted ? 'Muted' : 'Sound ON'}</span>
         </button>
       </header>
 
-      <div className="max-w-md mx-auto w-full my-auto flex flex-col items-center pt-2 sm:pt-4">
+      <main className="max-w-md mx-auto w-full my-auto flex flex-col items-center pt-2 sm:pt-4" aria-labelledby="home-title">
+        <h1 id="home-title" className="sr-only">Bingo.io — play multiplayer Bingo with friends</h1>
         {/* 3D Bingo Logo & Live Matchmaking Ribbon */}
         <div className="text-center mb-3 sm:mb-4 flex flex-col items-center">
           <SkribblLogo size="large" />
@@ -241,28 +252,37 @@ export function HomePage() {
         )}
 
         {/* Central Arcade Game Cabinet Card */}
-        <div className="w-full bg-gradient-to-b from-white via-white to-sky-50/60 rounded-[32px] sm:rounded-[36px] border-4 border-[#0b2c4d] shadow-[0_12px_0_#072847,0_24px_45px_rgba(7,43,77,0.35)] p-4 sm:p-6 space-y-3 sm:space-y-3.5 relative overflow-hidden">
+        <div className="w-full bg-gradient-to-b from-white via-white to-sky-50/60 rounded-[32px] sm:rounded-[36px] border-4 border-[#0b2c4d] shadow-[0_12px_0_#072847,0_24px_45px_rgba(7,43,77,0.35)] p-3.5 sm:p-6 space-y-3 sm:space-y-3.5 relative overflow-hidden">
           {/* Subtle Top Gloss Bar */}
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-300 via-yellow-300 to-emerald-300" />
 
-          {/* 3D Character Hero Stage Customizer */}
-          <SkribblAvatarCustomizer
-            avatarIndex={currentAvatarIdx}
-            avatarColor={currentColor}
-            onChangeAvatar={handleAvatarChange}
-            onChangeColor={handleColorChange}
-            onRandomize={handleRandomize}
-          />
+          {/* Compact optional avatar controls on phones; the desktop stage remains visible. */}
+          <button type="button" aria-expanded={showCustomization} aria-controls="home-character-customization" onClick={() => setShowCustomization(v => !v)} className="sm:hidden w-full flex items-center gap-3 rounded-xl py-2 px-3 border border-slate-200 bg-slate-50 text-left min-h-12">
+            <CharacterAvatar id={AVATARS[currentAvatarIdx]?.id || 'cool'} color={currentColor} size={38} />
+            <span className="flex-1 min-w-0"><span className="block font-bold text-[#072847] text-sm">Your character</span><span className="block text-xs text-slate-500 truncate">{AVATARS[currentAvatarIdx]?.label || 'Cool Shades'}</span></span>
+            <span className="text-xs font-bold text-[#0369a1]">{showCustomization ? 'Done' : 'Customize'}</span>
+          </button>
+          <div id="home-character-customization" className={showCustomization ? 'block' : 'hidden sm:block'}>
+            <SkribblAvatarCustomizer
+              avatarIndex={currentAvatarIdx}
+              avatarColor={currentColor}
+              onChangeAvatar={handleAvatarChange}
+              onChangeColor={handleColorChange}
+              onRandomize={handleRandomize}
+            />
+          </div>
 
           {/* Gamer Tag Input Box */}
           <div className="relative">
+            <label htmlFor="player-nickname" className="block text-xs font-bold text-slate-600 mb-1.5 pl-1">Your nickname</label>
             <input
+              id="player-nickname"
               type="text"
               value={inputName}
               onChange={handleNameChange}
               onBlur={handleNameBlur}
               maxLength={16}
-              placeholder="Enter your nickname"
+              aria-label="Your nickname" autoComplete="nickname" placeholder="Enter your nickname"
               className="w-full bg-white border-3 sm:border-4 border-[#0b2c4d] text-[#0b2c4d] placeholder-slate-400 font-black text-center text-lg sm:text-xl rounded-2xl py-2.5 shadow-[inset_0_3px_6px_rgba(0,0,0,0.06),0_3px_0_rgba(11,44,77,0.12)] focus:outline-none focus:ring-4 focus:ring-yellow-400/70 focus:border-[#0084ff] transition-all tracking-wide"
             />
           </div>
@@ -271,7 +291,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={handleQuickPlay}
-            disabled={isLoading}
+            disabled={isLoading || !connected}
             className="w-full btn-arcade-green arcade-shimmer py-3.5 sm:py-4 rounded-2xl sm:rounded-3xl text-xl sm:text-2xl font-black flex flex-col items-center justify-center tracking-wider cursor-pointer group active:scale-98"
           >
             <div className="flex items-center space-x-2">
@@ -279,7 +299,7 @@ export function HomePage() {
               <span>{isLoading ? 'ENTERING...' : 'PLAY LIVE NOW!'}</span>
             </div>
             <span className="text-[10px] sm:text-xs font-bold text-white/90 tracking-normal mt-0.5">
-              ⚡ Instant Online Match • First to 5 Lines Wins
+              Join a public lobby • First to 5 lines wins
             </span>
           </button>
 
@@ -287,7 +307,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={handlePlayVsBot}
-            disabled={isLoading}
+            disabled={isLoading || !connected}
             className="w-full btn-arcade-purple py-2.5 sm:py-3 rounded-2xl text-sm sm:text-base font-black flex items-center justify-center space-x-2 cursor-pointer active:scale-98"
           >
             <Bot className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-300" />
@@ -323,27 +343,27 @@ export function HomePage() {
           </div>
 
           {/* Join by Room Code Box */}
-          <div className="pt-2.5 border-t-2 border-slate-200">
+          <form onSubmit={(event) => { event.preventDefault(); if (joinCode.trim().length === 6 && !isLoading && connected) handleJoinSubmit(); }} className="pt-2.5 border-t-2 border-slate-200">
+            <label htmlFor="join-room-code" className="block text-xs font-bold text-slate-600 mb-1.5">Have an invite code?</label>
             <div className="flex items-center space-x-2">
               <input
                 type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="ENTER CODE"
+                id="join-room-code" value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase())}
+                aria-label="Room code" autoCapitalize="characters" spellCheck={false} placeholder="ENTER CODE"
                 maxLength={6}
-                className="flex-1 bg-white border-3 border-[#0b2c4d] text-center font-mono font-black text-[#0b2c4d] placeholder-slate-400 rounded-xl py-2 uppercase text-sm sm:text-base focus:outline-none focus:ring-3 focus:ring-[#0084ff] shadow-inner"
+                className="flex-1 min-w-0 bg-white border-3 border-[#0b2c4d] text-center font-mono font-black text-[#0b2c4d] placeholder-slate-400 rounded-xl py-2 uppercase text-sm sm:text-base focus:outline-none focus:ring-3 focus:ring-[#0084ff] shadow-inner"
               />
               <button
-                type="button"
-                onClick={() => handleJoinSubmit()}
-                disabled={joinCode.trim().length < 4 || isLoading}
+                type="submit"
+                disabled={joinCode.trim().length !== 6 || isLoading || !connected}
                 className="skribbl-btn-green px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center space-x-1 disabled:opacity-50 cursor-pointer"
               >
                 <span>Join</span>
                 <ArrowRight className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
-          </div>
+          </form>
         </div>
 
         {/* Player Stats & Win Streak Widget */}
@@ -369,7 +389,7 @@ export function HomePage() {
 
         {/* Rules Guide Modal */}
         {showRulesModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
+          <div id="game-rules-dialog" role="dialog" aria-modal="true" aria-label="How to Play" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
             <div className="bg-gradient-to-b from-white via-white to-sky-50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-4 relative">
               <div className="text-center">
                 <div className="inline-block bg-yellow-100 text-yellow-900 font-black text-xs uppercase px-3 py-1 rounded-full border border-yellow-300 mb-1">
@@ -419,21 +439,25 @@ export function HomePage() {
         )}
 
         {/* Footer */}
-        <footer className="text-center text-xs text-white/80 mt-4 flex flex-col items-center space-y-2">
+        <footer className="text-center text-xs text-white/90 mt-4 flex flex-col items-center space-y-2">
           <div className="flex items-center space-x-3 text-[11px] font-bold">
             <button
-              onClick={() => {
+              onClick={async () => {
                 sounds.playPop();
                 const shareData = {
                   title: 'Bingo.io - Live Multiplayer Bingo',
                   text: 'Play live 5x5 Bingo online with friends! No install required.',
                   url: window.location.origin,
                 };
-                if (navigator.share) {
-                  navigator.share(shareData).catch(() => {});
-                } else {
-                  navigator.clipboard.writeText(window.location.origin);
-                  alert('Game link copied to clipboard!');
+                try {
+                  if (navigator.share) {
+                    await navigator.share(shareData);
+                  } else {
+                    await navigator.clipboard.writeText(window.location.origin);
+                    setShareNotice('Game link copied!');
+                  }
+                } catch (error) {
+                  if (error.name !== 'AbortError') setShareNotice(`Share this link: ${window.location.origin}`);
                 }
               }}
               className="bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full text-white flex items-center space-x-1 cursor-pointer transition-all border border-white/20"
@@ -444,20 +468,21 @@ export function HomePage() {
             <span className="text-white/40">•</span>
             <span>📱 Works in browser & mobile</span>
           </div>
-          <span className="text-[10px] text-white/40">
+          {shareNotice && <p role="status" className="select-text break-all text-white">{shareNotice}</p>}
+          <span className="text-[10px] text-white/75">
             Bingo.io v1.2 — Live 5x5 skribbl-style multiplayer Bingo
           </span>
-          <div className="flex items-center space-x-2 text-[10px] text-white/50 pt-0.5">
+          <div className="flex items-center space-x-2 text-[10px] text-white/85 pt-0.5">
             <button onClick={() => navigate('/privacy')} className="hover:text-white hover:underline cursor-pointer">Privacy Policy</button>
             <span>•</span>
             <button onClick={() => navigate('/terms')} className="hover:text-white hover:underline cursor-pointer">Terms of Service</button>
           </div>
         </footer>
-      </div>
+      </main>
 
       {/* CREATE ROOM MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
+        <div id="create-room-dialog" role="dialog" aria-modal="true" aria-label="Create room" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
           <div className="bg-gradient-to-b from-white via-white to-sky-50/50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-4">
             <h2 className="text-2xl font-black text-center text-[#072847]">
               Create Private Room
@@ -466,17 +491,18 @@ export function HomePage() {
             <form onSubmit={handleCreateSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-black uppercase text-slate-500 mb-1">
-                  Turn Timer: <span className="text-[#0284c7] font-black">{turnDuration} seconds</span>
+                  Turn Timer: <span className="text-[#0369a1] font-black">{turnDuration} seconds</span>
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[30, 45, 60].map((sec) => (
                     <button
                       key={sec}
+                      aria-pressed={turnDuration === sec}
                       type="button"
                       onClick={() => setTurnDuration(sec)}
-                      className={`py-2 rounded-xl text-xs font-black border-2 transition-all cursor-pointer ${
+                      className={`min-h-11 py-2 rounded-xl text-xs font-black border-2 transition-all cursor-pointer ${
                         turnDuration === sec
-                          ? 'bg-[#0284c7] text-white border-[#0369a1] shadow-[0_3px_0_#072847] -translate-y-0.5'
+                          ? 'bg-[#0369a1] text-white border-[#0369a1] shadow-[0_3px_0_#072847] -translate-y-0.5'
                           : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
                       }`}
                     >
@@ -488,7 +514,7 @@ export function HomePage() {
 
               <div>
                 <label className="block text-xs font-black uppercase text-slate-500 mb-1">
-                  Max Players: <span className="text-[#0284c7] font-black">{maxPlayers}</span>
+                  Max Players: <span className="text-[#0369a1] font-black">{maxPlayers}</span>
                 </label>
                 <input
                   type="range"
@@ -496,19 +522,19 @@ export function HomePage() {
                   max="16"
                   value={maxPlayers}
                   onChange={(e) => setMaxPlayers(e.target.value)}
-                  className="w-full accent-[#0284c7] cursor-pointer"
+                  aria-label="Maximum players" className="w-full min-h-11 accent-[#0284c7] cursor-pointer"
                 />
               </div>
 
-              <div className="flex items-center justify-between bg-white p-3 rounded-xl border-2 border-slate-200">
+              <label className="flex items-center justify-between bg-white p-3 rounded-xl border-2 border-slate-200 cursor-pointer">
                 <span className="font-black text-xs text-[#072847]">Public Room</span>
                 <input
-                  type="checkbox"
+                  type="checkbox" aria-label="Public room"
                   checked={isPublic}
                   onChange={(e) => setIsPublic(e.target.checked)}
                   className="w-5 h-5 accent-[#22c55e] rounded cursor-pointer"
                 />
-              </div>
+              </label>
 
               <div className="flex items-center space-x-2 pt-2">
                 <button
@@ -520,7 +546,7 @@ export function HomePage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isLoading}
+                  disabled={isLoading || !connected}
                   className="flex-1 skribbl-btn-green py-3 rounded-xl text-sm font-black cursor-pointer shadow-md"
                 >
                   Create
@@ -533,13 +559,13 @@ export function HomePage() {
 
       {/* PUBLIC ROOMS MODAL */}
       {showPublicModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
+        <div id="public-rooms-dialog" role="dialog" aria-modal="true" aria-label="Public rooms" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
           <div className="bg-gradient-to-b from-white via-white to-sky-50/50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-3.5">
             <div className="flex items-center justify-between border-b-2 border-slate-200 pb-2.5">
               <span className="font-black text-xl text-[#072847]">Public Rooms</span>
               <button
                 onClick={fetchPublicRooms}
-                className="text-xs bg-white hover:bg-slate-100 border-2 border-slate-200 px-3 py-1 rounded-xl font-black text-[#0284c7] cursor-pointer shadow-sm"
+                className="text-xs bg-white hover:bg-slate-100 border-2 border-slate-200 px-3 py-1 rounded-xl font-black text-[#0369a1] cursor-pointer shadow-sm"
               >
                 Refresh
               </button>
@@ -547,7 +573,7 @@ export function HomePage() {
 
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
               {publicRooms.length === 0 ? (
-                <div className="text-center py-10 text-slate-400 text-xs italic font-semibold">
+                <div className="text-center py-10 text-slate-600 text-xs italic font-semibold">
                   No public rooms waiting. Create one now!
                 </div>
               ) : (
@@ -557,7 +583,7 @@ export function HomePage() {
                     className="flex items-center justify-between p-3 rounded-2xl bg-white border-2 border-slate-200 shadow-sm"
                   >
                     <div>
-                      <div className="font-mono font-black text-[#0084ff] text-base">{room.code}</div>
+                      <div className="font-mono font-black text-[#0369a1] text-base">{room.code}</div>
                       <div className="text-[10px] text-slate-500 font-bold">
                         {room.playerCount} / {room.maxPlayers} Players
                       </div>

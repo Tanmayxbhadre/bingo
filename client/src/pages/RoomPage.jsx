@@ -28,7 +28,9 @@ export function RoomPage() {
     error,
   } = useGame();
 
+  const readyPlayers = roomState?.players?.filter(p => p.isOnline && !p.isSpectator).length || 0;
   const [copied, setCopied] = useState(false);
+  const [shareNotice, setShareNotice] = useState('');
   const [isStarting, setIsStarting] = useState(false);
   const [isAddingBot, setIsAddingBot] = useState(false);
   const [joinFailed, setJoinFailed] = useState(false);
@@ -38,7 +40,7 @@ export function RoomPage() {
 
   useEffect(() => {
     if (roomCode && connected && !joinFailed) {
-      if (!roomState || roomState.roomCode !== roomCode) {
+      if (!roomState || roomState.roomCode !== roomCode.toUpperCase()) {
         joinRoom(roomCode).catch(() => {
           setJoinFailed(true);
         });
@@ -67,7 +69,7 @@ export function RoomPage() {
   useEffect(() => {
     if (roomState?.status === ROOM_STATUS.PLAYING) {
       poki.gameplayStart();
-    } else if (roomState?.status === ROOM_STATUS.GAME_OVER) {
+    } else {
       poki.gameplayStop();
     }
   }, [roomState?.status]);
@@ -78,12 +80,17 @@ export function RoomPage() {
     };
   }, []);
 
-  const handleCopyLink = () => {
+  const handleCopyLink = async () => {
     sounds.playPop();
     const url = `${window.location.origin}/room/${roomCode || roomState?.roomCode}`;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNotice('');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setShareNotice(`Copy unavailable. Share this invite: ${url}`);
+    }
   };
 
   const handleShare = async () => {
@@ -101,13 +108,11 @@ export function RoomPage() {
         await navigator.share(shareData);
         return;
       } catch (e) {
-        // user dismissed dialog or unsupported
+        if (e.name === 'AbortError') return;
       }
     }
 
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    await handleCopyLink();
   };
 
   const handleWhatsAppShare = () => {
@@ -144,12 +149,12 @@ export function RoomPage() {
 
   if (!roomState) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4 text-white">
+      <main className="min-h-screen flex flex-col items-center justify-center p-4 text-white">
         <div className="text-center space-y-3.5 bg-white rounded-3xl border-4 border-[#0b2c4d] shadow-[0_8px_0_#08233d] p-7 sm:p-8 text-[#0b2c4d] max-w-sm w-full animate-pop">
           <div className="text-5xl animate-bounce">🎯</div>
-          <h2 className="text-2xl font-black">
+          <h1 className="text-2xl font-black">
             {error ? 'Room Notice' : `Joining Room ${roomCode}...`}
-          </h2>
+          </h1>
           <p className="text-slate-500 font-bold text-xs">
             {!connected
               ? '⚡ Waking up game server... (first load may take ~30s)'
@@ -174,7 +179,7 @@ export function RoomPage() {
             <span>Return to Home</span>
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -182,35 +187,36 @@ export function RoomPage() {
   const isGameOver = roomState.status === ROOM_STATUS.GAME_OVER || Boolean(roomState.winner);
   const isMyTurn = !isGameOver && roomState.isMyTurn;
   const turnPlayerName = roomState.turnPlayerName || 'Opponent';
+  const callerName = roomState.players?.find(p => p.sessionToken === roomState.currentCallerSessionToken)?.name || 'A player';
   const currentCalled = !isGameOver ? roomState.currentCalledNumber : null;
   const me = roomState.players?.find((p) => p.sessionToken === sessionToken);
   const opponents = roomState.players?.filter((p) => p.sessionToken !== sessionToken) || [];
 
   return (
-    <div className="min-h-screen flex flex-col justify-between">
+    <div className="room-page min-h-[100dvh] flex flex-col justify-between">
       {/* skribbl.io Top Bar Header */}
       <SkribblHeader />
 
       <main className="flex-1 max-w-7xl mx-auto w-full p-2 sm:p-4">
+        {(!connected || error) && <div role="status" className="bg-amber-50 text-amber-900 p-2 rounded-xl text-center text-sm mb-3">{!connected ? "Reconnecting… your game is saved for 45 seconds." : error}</div>}
         {isLobby ? (
           /* ==================== SKRIBBL LOBBY VIEW ==================== */
-          <div className="max-w-2xl mx-auto space-y-4 animate-pop my-auto pt-6">
-            <div className="bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-6 sm:p-8 text-center text-[#0b2c4d]">
-              <div className="inline-block bg-sky-100 text-[#0284c7] font-black text-xs uppercase px-3 py-1 rounded-full border border-sky-300 mb-2">
+          <div className="bingo-lobby max-w-2xl mx-auto space-y-4 animate-pop my-auto pt-6">
+            <div className="lobby-panel bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-4 sm:p-8 text-center text-[#0b2c4d]">
+              <div className="inline-block bg-sky-100 text-[#0369a1] font-black text-xs uppercase px-3 py-1 rounded-full border border-sky-300 mb-2">
                 🎮 BINGO.IO GAME LOBBY
               </div>
-              <h2 className="text-3xl sm:text-4xl font-black mt-1 mb-4 text-[#072847]">
+              <h1 className="text-2xl sm:text-4xl font-black mt-1 mb-3 text-[#072847]">
                 Waiting for Players
-              </h2>
+              </h1>
 
               {/* Big Room Code Box */}
               <div
-                onClick={handleCopyLink}
-                className="inline-flex items-center space-x-3 bg-white border-3 border-[#0b2c4d] px-6 py-2.5 rounded-2xl mb-4 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06),0_3px_0_#072847] cursor-pointer hover:border-[#0084ff] transition-colors relative"
+                className="inline-flex items-center space-x-3 bg-white border-3 border-[#0b2c4d] px-3 sm:px-6 py-2.5 rounded-2xl mb-4 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06),0_3px_0_#072847] cursor-pointer hover:border-[#0084ff] transition-colors relative"
                 title="Click to copy invite link"
               >
                 <span className="text-xs font-black uppercase text-slate-500">Room Code:</span>
-                <span className="font-mono text-3xl font-black text-[#0284c7] tracking-wider">
+                <span className="font-mono text-2xl sm:text-3xl font-black text-[#0369a1] tracking-wider">
                   {roomState.roomCode}
                 </span>
                 <button
@@ -219,8 +225,8 @@ export function RoomPage() {
                     e.stopPropagation();
                     handleCopyLink();
                   }}
-                  className="bg-yellow-400 hover:bg-yellow-300 p-2 rounded-xl border-2 border-[#0b2c4d] transition-all active:scale-95 shadow-sm cursor-pointer"
-                  title="Copy Link"
+                  className="bg-yellow-400 hover:bg-yellow-300 min-h-11 min-w-11 grid place-items-center p-2 rounded-xl border-2 border-[#0b2c4d] transition-all active:scale-95 shadow-sm cursor-pointer"
+                  aria-label="Copy invite link" title="Copy Link"
                 >
                   {copied ? <Check className="w-4 h-4 text-emerald-800" /> : <Copy className="w-4 h-4 text-[#072847]" />}
                 </button>
@@ -231,12 +237,14 @@ export function RoomPage() {
                 )}
               </div>
 
+              {shareNotice && <p role="status" className="break-all select-text text-sm bg-amber-50 text-amber-950 p-2 rounded-xl mb-3">{shareNotice}</p>}
+
               {/* Share & Invite Action Bar */}
               <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="skribbl-btn-blue px-3.5 py-2 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-sm"
+                  className="skribbl-btn-blue min-h-11 px-3.5 py-2 rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-sm"
                   title="Share room invitation"
                 >
                   <Share2 className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -246,7 +254,7 @@ export function RoomPage() {
                 <button
                   type="button"
                   onClick={handleWhatsAppShare}
-                  className="bg-[#25D366] hover:bg-[#20bd5a] text-white px-3.5 py-2 rounded-xl text-xs font-black flex items-center space-x-1.5 cursor-pointer border-2 border-[#128C7E] shadow-[0_2.5px_0_#075e54] active:translate-y-0.5 transition-all"
+                  className="bg-[#25D366] hover:bg-[#20bd5a] text-[#064e3b] min-h-11 px-3.5 py-2 rounded-xl text-xs font-black flex items-center space-x-1.5 cursor-pointer border-2 border-[#128C7E] shadow-[0_2.5px_0_#075e54] active:translate-y-0.5 transition-all"
                   title="Invite friends on WhatsApp"
                 >
                   <span>💬</span>
@@ -254,17 +262,17 @@ export function RoomPage() {
                 </button>
 
                 <span className="bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">
-                  Timer: <span className="text-[#0284c7] font-black">{roomState.turnDurationSec}s</span>
+                  Timer: <span className="text-[#0369a1] font-black">{roomState.turnDurationSec}s</span>
                 </span>
               </div>
             </div>
 
             {/* Players in Lobby Grid */}
-            <div className="bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-5 sm:p-6">
-              <div className="flex items-center justify-between pb-3 border-b-2 border-slate-200 mb-4 px-1">
-                <span className="font-black text-sm text-[#072847] uppercase tracking-wide flex items-center space-x-1.5">
-                  <span>👥 Connected Players</span>
-                  <span className="bg-sky-100 text-[#0284c7] text-xs px-2 py-0.5 rounded-full border border-sky-300">
+            <div className="lobby-panel bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200 mb-4 px-1">
+                <span className="font-black text-sm text-[#072847] tracking-wide flex items-center space-x-1.5">
+                  <span>👥 Players</span>
+                  <span className="bg-sky-100 text-[#0369a1] text-xs px-2 py-0.5 rounded-full border border-sky-300">
                     {roomState.playerCount}
                   </span>
                 </span>
@@ -278,18 +286,18 @@ export function RoomPage() {
                   title="Customize your character & name"
                 >
                   <Palette className="w-3.5 h-3.5" />
-                  <span>Customize Character ✏️</span>
+                  <span>Customize <span className="hidden sm:inline">Character</span> ✏️</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="lobby-roster grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {roomState.players.map((p) => {
                   const isMe = p.sessionToken === sessionToken;
                   return (
                     <div
                       key={p.sessionToken}
                       onClick={isMe ? () => { sounds.playPop(); setShowCustomizeModal(true); } : undefined}
-                      className={`flex flex-col items-center p-3 rounded-2xl border-3 transition-all ${
+                      className={`lobby-player flex flex-col items-center p-3 rounded-2xl border-3 transition-all ${
                         isMe
                           ? 'bg-blue-50 border-blue-400 shadow-sm cursor-pointer hover:scale-105 hover:border-[#0084ff]'
                           : 'bg-slate-50 border-slate-200'
@@ -316,7 +324,7 @@ export function RoomPage() {
                           </span>
                         )}
                         {isMe && (
-                          <span className="bg-[#0084ff] text-white text-[9px] font-black px-1.5 py-0.2 rounded flex items-center space-x-0.5">
+                          <span className="bg-[#0369a1] text-white text-[9px] font-black px-1.5 py-0.2 rounded flex items-center space-x-0.5">
                             <Pencil className="w-2 h-2" />
                             <span>YOU (EDIT)</span>
                           </span>
@@ -329,22 +337,22 @@ export function RoomPage() {
             </div>
 
             {/* Start Game Action */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="lobby-actions flex flex-wrap items-center justify-center gap-3 pt-2">
               {roomState.isHost ? (
                 <>
                   <button
                     onClick={handleStartGame}
-                    disabled={isStarting}
-                    className="skribbl-btn-green py-3.5 px-8 rounded-2xl text-xl inline-flex items-center space-x-2 tracking-wide cursor-pointer"
+                    disabled={isStarting || !connected || readyPlayers < 2}
+                    className="skribbl-btn-green min-h-12 py-3.5 px-8 rounded-2xl text-xl inline-flex items-center space-x-2 tracking-wide cursor-pointer"
                   >
                     <Play className="w-5 h-5 fill-white" />
-                    <span>{isStarting ? 'Starting...' : 'Start Game!'}</span>
+                    <span>{isStarting ? 'Starting...' : readyPlayers < 2 ? 'Add a player to start' : 'Start Game!'}</span>
                   </button>
 
                   {roomState.playerCount < (roomState.maxPlayers || 8) && (
                     <button
                       onClick={handleAddBot}
-                      disabled={isAddingBot}
+                      disabled={isAddingBot || !connected}
                       className="bg-purple-600 hover:bg-purple-700 text-white font-black py-3 px-6 rounded-2xl text-base inline-flex items-center space-x-2 border-3 border-[#0b2c4d] shadow-[0_5px_0_#072847] active:translate-y-1 active:shadow-[0_1px_0_#072847] cursor-pointer transition-all"
                       title="Add an AI bot to fill an empty player slot"
                     >
@@ -354,7 +362,7 @@ export function RoomPage() {
                   )}
                 </>
               ) : (
-                <div className="bg-white/10 text-white font-extrabold text-sm py-3 px-6 rounded-2xl border-2 border-white/20 inline-block animate-pulse">
+                <div className="bg-[#072b4d] text-white font-extrabold text-sm py-3 px-6 rounded-2xl border-2 border-white/20 inline-block animate-pulse">
                   ⏳ Waiting for the room host to start the game...
                 </div>
               )}
@@ -367,32 +375,33 @@ export function RoomPage() {
           </div>
         ) : (
           /* ==================== SKRIBBL 3-COLUMN GAMEPLAY VIEW ==================== */
-          <div className="flex flex-col pt-1">
+          <div className="room-gameplay flex flex-col pt-1">
+            <h1 className="sr-only">{isGameOver ? "Bingo results" : "Bingo game"} — Room {roomState.roomCode}</h1>
             {/* Mobile Tab Segmented Controller */}
-            <div className="flex lg:hidden items-center justify-center mb-2 px-2">
+            <div className="mobile-views flex lg:hidden items-center justify-center mb-2 px-2">
               <div
-                className="inline-flex bg-[#072b4d]/60 backdrop-blur-md p-1 rounded-2xl border-2 border-white/20 shadow-md"
-                role="tablist"
+                className="inline-flex bg-[#072b4d] p-1 rounded-2xl border-2 border-white/20 shadow-md"
+                role="group"
                 aria-label="Room view switcher"
               >
                 <button
                   type="button"
-                  onClick={() => setMobileTab('card')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all ${
+                  aria-pressed={mobileTab === 'card'} onClick={() => setMobileTab('card')}
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
                     mobileTab === 'card'
                       ? 'bg-gradient-to-b from-yellow-300 to-amber-400 text-yellow-950 shadow-[0_2px_0_#92400e] border border-amber-600'
-                      : 'text-white/85 hover:text-white'
+                      : 'text-white hover:bg-white/10'
                   }`}
                 >
                   🎯 Card
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMobileTab('players')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
+                  aria-pressed={mobileTab === 'players'} onClick={() => setMobileTab('players')}
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
                     mobileTab === 'players'
                       ? 'bg-gradient-to-b from-yellow-300 to-amber-400 text-yellow-950 shadow-[0_2px_0_#92400e] border border-amber-600'
-                      : 'text-white/85 hover:text-white'
+                      : 'text-white hover:bg-white/10'
                   }`}
                 >
                   <span>👥 Players</span>
@@ -402,11 +411,11 @@ export function RoomPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMobileTab('chat')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
+                  aria-pressed={mobileTab === 'chat'} onClick={() => setMobileTab('chat')}
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
                     mobileTab === 'chat'
                       ? 'bg-gradient-to-b from-yellow-300 to-amber-400 text-yellow-950 shadow-[0_2px_0_#92400e] border border-amber-600'
-                      : 'text-white/85 hover:text-white'
+                      : 'text-white hover:bg-white/10'
                   }`}
                 >
                   <span>💬 Chat</span>
@@ -424,7 +433,7 @@ export function RoomPage() {
               </div>
 
               {/* Middle Column: Central Game Board & Action Banner */}
-              <div className={`flex-1 w-full max-w-lg flex flex-col items-center space-y-3 ${mobileTab === 'card' ? 'flex' : 'hidden lg:flex'}`}>
+              <div className={`game-center flex-1 w-full max-w-lg flex flex-col items-center space-y-3 ${mobileTab === 'card' ? 'flex' : 'hidden lg:flex'}`}>
                 {/* Turn Callout Banner */}
                 <div className="w-full text-center">
                   {isGameOver ? (
@@ -437,15 +446,23 @@ export function RoomPage() {
                       </span>
                       <span>🎉</span>
                     </div>
+                  ) : roomState.isSpectator ? (
+                    <div className="bg-white/95 text-[#072847] rounded-2xl p-3 text-sm font-bold">Spectating this round. You'll get a card next round.</div>
+                  ) : roomState.status === ROOM_STATUS.PAUSED ? (
+                    <div className="bg-white/95 text-[#072847] rounded-2xl p-3 text-sm font-bold">Match paused.</div>
+                  ) : roomState.calledNumbers.length === 25 ? (
+                    <div className="bg-amber-200 text-amber-950 rounded-2xl p-3 text-sm font-bold">All numbers called! Mark any remaining numbers on your card to finish.</div>
+                  ) : !roomState.turnPlayerSessionToken ? (
+                    <div className="bg-white/95 text-[#072847] rounded-2xl p-3 text-sm font-bold">Waiting for players to reconnect.</div>
                   ) : isMyTurn ? (
-                    <div className="bg-gradient-to-r from-emerald-500 via-green-400 to-emerald-500 text-white border-3 border-[#072847] shadow-[0_4px_0_#072847,0_8px_16px_rgba(34,197,94,0.3)] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
+                    <div className="bg-gradient-to-r from-emerald-700 via-green-800 to-emerald-700 text-white border-3 border-[#072847] shadow-[0_4px_0_#072847,0_8px_16px_rgba(34,197,94,0.3)] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
                       <span>⚡</span>
-                      <span>YOUR TURN: Click any number on your card to call it!</span>
+                      <span>Your turn! Tap an uncalled number.</span>
                     </div>
                   ) : currentCalled ? (
                     <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
                       <span>👉</span>
-                      <span>{turnPlayerName} called [{currentCalled}]! Tap it on your card to stamp ✕!</span>
+                      <span>{callerName} called [{currentCalled}]! Tap it on your card to stamp ✕!</span>
                     </div>
                   ) : (
                     <div className="bg-white/95 text-[#072847] border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2">
@@ -456,6 +473,7 @@ export function RoomPage() {
                 </div>
 
                 {/* 5x5 skribbl Bingo Card */}
+                <div className="game-board-block w-full">
                 <SkribblBingoCard
                   card={roomState.myCard}
                   isMyTurn={isMyTurn}
@@ -465,6 +483,7 @@ export function RoomPage() {
                   completedCount={roomState.myCompletedCount}
                   completedLines={roomState.myCompletedLines || []}
                 />
+                </div>
 
                 {/* Mobile Opponent Quick Matchup HUD (Fills empty mobile space with valuable game context) */}
                 {opponents.length > 0 && (

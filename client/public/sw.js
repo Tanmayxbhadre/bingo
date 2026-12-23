@@ -1,69 +1,60 @@
-const CACHE_NAME = 'bingo-io-v1.3';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icon-192.svg',
-  '/icon-512.svg',
-];
+// Keep mutable HTML fresh on every navigation. Only versioned static assets
+// use cache-first; a new release must not strand returning players on old JS.
+const CACHE_NAME = 'bingo-io-v1.5';
+const SHELL = '/index.html';
+const ICONS = ['/manifest.json','/icon-192.svg','/icon-512.svg'];
+const isHashedAsset = url => url.pathname.startsWith('/assets/');
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const response = await fetch(SHELL, {cache:'reload'});
+    if (!response.ok) throw new Error('Could not load game shell');
+    const html = await response.clone().text();
+    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m=>m[1]);
+    await cache.addAll([...new Set([...ICONS,...assets])]);
+    await cache.put(SHELL,response);
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      )
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('bingo-io-') && key !== CACHE_NAME) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', (event) => {
-  // Only handle GET requests and skip socket.io or API calls
-  if (event.request.method !== 'GET' || event.request.url.includes('/socket.io/')) {
+self.addEventListener('fetch', event => {
+  const request=event.request, url=new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/health')) return;
+  if (request.mode === 'navigate') {
+    event.respondWith((async()=>{
+      try {
+        // Mutable HTML is never served from cache while online.
+        return await fetch(request,{cache:'no-cache'});
+      } catch {
+        return (await caches.match(SHELL)) || new Response('Bingo needs an internet connection. Reconnect and reload.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+      }
+    })());
     return;
   }
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (
-            !networkResponse ||
-            networkResponse.status !== 200 ||
-            networkResponse.type !== 'basic'
-          ) {
-            return networkResponse;
-          }
-          const url = event.request.url;
-          if (url.includes('/assets/') || url.endsWith('.svg') || url.endsWith('.png')) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('/index.html');
-          }
-        });
-    })
-  );
+  if (!isHashedAsset(url) && !ICONS.includes(url.pathname)) return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME).catch(() => null);
+    if(isHashedAsset(url)){
+      const cached=await cache?.match(request).catch(() => null);
+      if(cached)return cached;
+    }
+    try {
+      const res=await fetch(request);
+      if(cache && res.ok && res.type==='basic') await cache.put(request,res.clone()).catch(() => {});
+      return res;
+    } catch(e) {
+      const cached=await cache?.match(request).catch(() => null);
+      if(cached) return cached;
+      throw e;
+    }
+  })());
 });
-

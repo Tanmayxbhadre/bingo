@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { roomManager } from './services/RoomManager.js';
 import { setupSocketHandlers } from './socket/socketHandler.js';
 
 dotenv.config();
@@ -30,7 +31,8 @@ app.use(express.json());
 
 // Standard security & frame embedding headers
 app.use((req, res, next) => {
-  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
 
@@ -50,11 +52,15 @@ const io = new Server(server, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  maxHttpBufferSize: 16 * 1024, // Gameplay payloads are tiny; reject oversized inbound packets.
   pingInterval: 25000,
   pingTimeout: 30000, // 30s so background browser tabs never get dropped
 });
 
 setupSocketHandlers(io);
+const cleanupTimer = setInterval(() => roomManager.cleanupEmptyRooms(), 60000);
+cleanupTimer.unref();
+server.on('close', () => clearInterval(cleanupTimer));
 
 // In production, serve the built client if dist exists with optimized caching headers
 const clientDistPath = path.resolve(__dirname, '../../client/dist');
@@ -77,7 +83,7 @@ app.use(
       if (filePath.includes(`${path.sep}assets${path.sep}`)) {
         // Vite hashed asset bundles are immutable
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      } else if (filePath.endsWith('.html')) {
+      } else if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
         // HTML files revalidate to ensure new deployments load immediately
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       }
@@ -87,7 +93,9 @@ app.use(
 
 // Dynamic OpenGraph previews for shared room links (/room/:roomCode)
 app.get('/room/:roomCode', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex');
   const roomCode = (req.params.roomCode || '').toUpperCase().trim();
+  if (!/^[A-Z0-9]{6}$/.test(roomCode)) return next();
   const indexPath = path.join(clientDistPath, 'index.html');
 
   if (fs.existsSync(indexPath)) {
@@ -103,6 +111,7 @@ app.get('/room/:roomCode', (req, res, next) => {
         .replace(/<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${dynamicTitle}" />`)
         .replace(/<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${dynamicDesc}" />`);
 
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       return res.status(200).send(html);
     } catch (e) {
       return next();

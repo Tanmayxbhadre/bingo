@@ -1,105 +1,62 @@
 import { sounds } from './soundEffects.js';
 
-/**
- * Wrapper around the global PokiSDK v2 lifecycle and ad break hooks.
- * Safely no-ops when running outside the Poki portal environment.
- */
-class PokiService {
+/** Non-blocking adapter for the existing Poki monetization integration. */
+export class PokiService {
   constructor() {
     this.isInitialized = false;
     this.hasAdblock = false;
     this.isPokiEnvironment = false;
+    this.initPromise = null;
+    this.activeBreak = null;
+    this.playing = false;
   }
 
-  /** Initializes PokiSDK and signals loading completion. */
+  get sdk() { return typeof window === 'undefined' ? null : window.PokiSDK; }
+
   init() {
-    if (typeof window === 'undefined') return Promise.resolve();
-
-    if (window.PokiSDK) {
-      this.isPokiEnvironment = true;
-      try {
-        window.PokiSDK.gameLoadingStart();
-      } catch (e) {}
-
-      return window.PokiSDK.init()
-        .then(() => {
-          this.isInitialized = true;
-          this.hasAdblock = false;
-          try {
-            window.PokiSDK.gameLoadingFinished();
-          } catch (e) {}
-        })
-        .catch(() => {
-          this.isInitialized = true;
-          this.hasAdblock = true;
-          try {
-            window.PokiSDK.gameLoadingFinished();
-          } catch (e) {}
-        });
-    }
-
-    return Promise.resolve();
+    const sdk = this.sdk;
+    if (!sdk) return Promise.resolve();
+    if (this.initPromise) return this.initPromise;
+    this.isPokiEnvironment = true;
+    try { sdk.gameLoadingStart(); } catch {}
+    this.initPromise = Promise.resolve().then(() => sdk.init())
+      .then(() => { this.hasAdblock = false; }, () => { this.hasAdblock = true; })
+      .then(() => {
+        this.isInitialized = true;
+        try { sdk.gameLoadingFinished(); } catch {}
+        // The async SDK may arrive after the user has already entered a game.
+        if (this.playing) this.gameplayStart();
+      });
+    return this.initPromise;
   }
 
-  /** Notifies PokiSDK that active gameplay has started. */
   gameplayStart() {
-    if (this.isPokiEnvironment && window.PokiSDK && this.isInitialized) {
-      try {
-        window.PokiSDK.gameplayStart();
-      } catch (e) {}
-    }
+    this.playing = true;
+    if (this.isInitialized) { try { this.sdk?.gameplayStart(); } catch {} }
   }
 
-  /** Notifies PokiSDK that active gameplay has stopped. */
   gameplayStop() {
-    if (this.isPokiEnvironment && window.PokiSDK && this.isInitialized) {
-      try {
-        window.PokiSDK.gameplayStop();
-      } catch (e) {}
+    this.playing = false;
+    if (this.isInitialized) { try { this.sdk?.gameplayStop(); } catch {} }
+  }
+
+  async adBreak(method) {
+    if (!this.isInitialized || !this.sdk) return false;
+    // Never request overlapping ads (e.g. a double-tap on Play Again).
+    if (this.activeBreak) {
+      try { await this.activeBreak; } catch {}
+      return false;
     }
+    const restoreAudio = sounds.suspendForAd();
+    const pending = Promise.resolve().then(() => this.sdk[method]());
+    this.activeBreak = pending;
+    try { return Boolean(await pending); }
+    catch { return false; }
+    finally { restoreAudio(); this.activeBreak = null; }
   }
 
-  commercialBreak() {
-    return new Promise((resolve) => {
-      if (!this.isPokiEnvironment || !window.PokiSDK || !this.isInitialized) {
-        return resolve();
-      }
-
-      const wasMuted = sounds.isMuted;
-      sounds.setMuted(true);
-
-      window.PokiSDK.commercialBreak()
-        .then(() => {
-          if (!wasMuted) sounds.setMuted(false);
-          resolve();
-        })
-        .catch(() => {
-          if (!wasMuted) sounds.setMuted(false);
-          resolve();
-        });
-    });
-  }
-
-  rewardedBreak() {
-    return new Promise((resolve) => {
-      if (!this.isPokiEnvironment || !window.PokiSDK || !this.isInitialized) {
-        return resolve(false);
-      }
-
-      const wasMuted = sounds.isMuted;
-      sounds.setMuted(true);
-
-      window.PokiSDK.rewardedBreak()
-        .then((success) => {
-          if (!wasMuted) sounds.setMuted(false);
-          resolve(Boolean(success));
-        })
-        .catch(() => {
-          if (!wasMuted) sounds.setMuted(false);
-          resolve(false);
-        });
-    });
-  }
+  commercialBreak() { return this.adBreak('commercialBreak'); }
+  rewardedBreak() { return this.adBreak('rewardedBreak'); }
 }
 
 export const poki = new PokiService();

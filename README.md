@@ -1,7 +1,7 @@
 # 🎯 Bingo.io — Real-Time Multiplayer 5x5 Bingo Game
 
 [![Live Demo](https://img.shields.io/badge/demo-trybingo.me-blue?style=for-the-badge&logo=render)](https://trybingo.me)
-[![Tests](https://img.shields.io/badge/tests-77%20passed-brightgreen.svg?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/tests-110%20passed-brightgreen.svg?style=for-the-badge)]()
 [![PWA Ready](https://img.shields.io/badge/PWA-installable-orange.svg?style=for-the-badge&logo=pwa)]()
 [![License](https://img.shields.io/badge/license-MIT-purple.svg?style=for-the-badge)](./LICENSE)
 
@@ -57,7 +57,7 @@
 - **Web Audio API** (Zero-asset audio synthesizer)
 
 ### Backend
-- **Node.js** (v18+)
+- **Node.js** (v20+; Node 22 or 24 recommended)
 - **Express.js** (HTTP REST and static file serving)
 - **Socket.IO** (Real-time bidirectional event pipeline)
 
@@ -69,7 +69,7 @@
 ## 🏃 Local Development Setup
 
 ### Prerequisites
-- Node.js (v18 or higher)
+- Node.js (v20 or higher; Node 22 or 24 recommended)
 - npm (v9 or higher)
 
 ### Installation
@@ -78,8 +78,8 @@
 git clone https://github.com/Tanmayxbhadre/bingo.git
 cd bingo
 
-# Install all dependencies (workspaces root, client, and server)
-npm install
+# Install all dependencies from the committed lockfile
+npm ci
 
 # Start development servers (Vite on :5173 and Express on :4000)
 npm run dev

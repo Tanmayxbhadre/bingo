@@ -1,11 +1,33 @@
+import { randomBytes } from 'node:crypto';
 import { roomManager } from '../services/RoomManager.js';
-import { SOCKET_EVENTS, ROOM_STATUS } from '../../../shared/constants/gameConstants.js';
+import { SOCKET_EVENTS, ROOM_STATUS, AVATARS } from '../../../shared/constants/gameConstants.js';
 
 /**
  * Registers all Socket.IO event listeners and room lifecycle handlers.
  * @param {import('socket.io').Server} io - Configured Socket.IO server instance.
  */
 export function setupSocketHandlers(io) {
+  const validToken = token => typeof token === 'string' && token.length > 0 && token.length <= 128 && !token.startsWith('bot_');
+  const newKey = () => randomBytes(32).toString('hex');
+
+  function activeBinding(socket) {
+    const record = roomManager.getRoomBySocket(socket.id);
+    const player = record?.room?.players.get(record.sessionToken);
+    return player?.socketId === socket.id && player.isOnline ? record : null;
+  }
+
+  function reconcileRoom(room) {
+    const humans = [...room.players.values()].filter(p => !p.isBot);
+    if (!humans.length) {
+      roomManager.deleteRoom(room.code);
+      return;
+    }
+    if (room.status !== ROOM_STATUS.LOBBY && !humans.some(p => !p.isSpectator)) {
+      room.resetForNewGame();
+      room.migrateHost();
+    }
+    broadcastRoomState(room);
+  }
   function broadcastRoomState(room) {
     for (const player of room.players.values()) {
       if (player.socketId) {
@@ -33,8 +55,6 @@ export function setupSocketHandlers(io) {
         // Trigger bot marking for this number
         room.triggerBotMarking(autoCallResult.number, handlers.onBotMarked, handlers.onGameOver);
 
-        // Check if next turn belongs to bot
-        room.checkAndTriggerBotTurn(handlers.onBotCall, handlers.onGameOver);
         broadcastRoomState(room);
       },
       onGameOver: (gameOverResult) => {
@@ -59,8 +79,6 @@ export function setupSocketHandlers(io) {
         // Trigger bot marking for other bots if any
         room.triggerBotMarking(botResult.number, handlers.onBotMarked, handlers.onGameOver);
 
-        // Check if next turn is another bot
-        room.checkAndTriggerBotTurn(handlers.onBotCall, handlers.onGameOver);
         broadcastRoomState(room);
       },
       onBotMarked: (botPlayer, markRes) => {
@@ -71,14 +89,40 @@ export function setupSocketHandlers(io) {
   }
 
   io.on('connection', (socket) => {
+    // Socket.IO clients can send extra data in the acknowledgement position.
+    // Never call an untrusted non-function, including inside an error handler.
+    const onRequest = (event, handler) => socket.on(event, (payload, acknowledgement) => {
+      const callback = typeof acknowledgement === 'function' ? acknowledgement : undefined;
+      if (payload != null && (typeof payload !== 'object' || Array.isArray(payload))) {
+        return callback?.({ success: false, error: 'Invalid request payload' });
+      }
+      const data = payload || {};
+      if ([SOCKET_EVENTS.CREATE_ROOM, SOCKET_EVENTS.CREATE_BOT_GAME, SOCKET_EVENTS.JOIN_ROOM, SOCKET_EVENTS.UPDATE_PROFILE].includes(event)) {
+        if ((data.name != null && (typeof data.name !== 'string' || data.name.length > 64)) ||
+            (data.avatar != null && !AVATARS.some(avatar => avatar.id === data.avatar)) ||
+            (data.color != null && (typeof data.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(data.color)))) {
+          return callback?.({ success: false, error: 'Invalid player profile' });
+        }
+      }
+      if (event === SOCKET_EVENTS.CREATE_ROOM && data.options != null &&
+          (typeof data.options !== 'object' || Array.isArray(data.options) ||
+           ['maxPlayers', 'turnDurationSec'].some(key => data.options[key] != null && typeof data.options[key] !== 'number') ||
+           (data.options.isPublic != null && typeof data.options.isPublic !== 'boolean'))) {
+        return callback?.({ success: false, error: 'Invalid room options' });
+      }
+      handler(data, callback);
+    });
+    let lastReactionAt = -Infinity;
+
     // 1. Create Room
-    socket.on(SOCKET_EVENTS.CREATE_ROOM, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.CREATE_ROOM, (payload, callback) => {
       try {
         const { sessionToken, name, avatar, color, options } = payload || {};
-        if (!sessionToken) {
+        if (!validToken(sessionToken)) {
           return callback?.({ success: false, error: 'Session token is required' });
         }
 
+        handleUserLeave(socket);
         const room = roomManager.createRoom(
           {
             socketId: socket.id,
@@ -90,11 +134,13 @@ export function setupSocketHandlers(io) {
           options || {}
         );
 
+        const player = room.players.get(sessionToken);
+        player.resumeKey = newKey();
         socket.join(room.code);
-        room.addSystemMessage(`${name || 'Host'} created room ${room.code}!`);
+        room.addSystemMessage(`${player.name} created room ${room.code}!`);
 
         const state = room.toPublicState(sessionToken);
-        callback?.({ success: true, roomCode: room.code, state });
+        callback?.({ success: true, roomCode: room.code, state, resumeKey: room.players.get(sessionToken).resumeKey });
         broadcastRoomState(room);
       } catch (err) {
         console.error('create_room error:', err);
@@ -103,10 +149,10 @@ export function setupSocketHandlers(io) {
     });
 
     // 2. Join Room
-    socket.on(SOCKET_EVENTS.JOIN_ROOM, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.JOIN_ROOM, (payload, callback) => {
       try {
-        const { roomCode, sessionToken, name, avatar, color } = payload || {};
-        if (!roomCode || !sessionToken) {
+        const { roomCode, sessionToken, name, avatar, color, resumeKey, requireLobby } = payload || {};
+        if (typeof roomCode !== 'string' || !validToken(sessionToken)) {
           return callback?.({ success: false, error: 'Room code and session token are required' });
         }
 
@@ -115,19 +161,38 @@ export function setupSocketHandlers(io) {
           return callback?.({ success: false, error: 'Room not found' });
         }
 
-        const isReconnect = room.players.has(sessionToken);
+        const existing = room.players.get(sessionToken);
+        if (requireLobby && !existing && room.status !== ROOM_STATUS.LOBBY) return callback?.({success:false,error:'Room already started'});
+        if (existing && (existing.isBot || (existing.socketId !== socket.id && (!resumeKey || resumeKey !== existing.resumeKey)))) {
+          return callback?.({ success: false, error: 'This player session cannot be resumed' });
+        }
+        if (!existing && room.players.size >= room.maxPlayers) return callback?.({success:false,error:'Room is full'});
+        const current = roomManager.getRoomBySocket(socket.id);
+        if (current?.roomCode === room.code && current.sessionToken !== sessionToken) {
+          return callback?.({ success: false, error: 'Leave this room before changing player identity' });
+        }
+        if (current && (current.roomCode !== room.code || current.sessionToken !== sessionToken)) handleUserLeave(socket);
+        const oldSocketId = existing?.socketId;
+        if (oldSocketId && oldSocketId !== socket.id) {
+          roomManager.unbindSocket(oldSocketId);
+          const oldSocket = io.sockets.sockets.get(oldSocketId);
+          oldSocket?.leave(room.code);
+          oldSocket?.emit(SOCKET_EVENTS.ERROR, 'This room was opened in another tab.');
+        }
+        const isReconnect = Boolean(existing);
         const player = room.addPlayer(socket.id, sessionToken, name, avatar, color, false);
+        if (!player.resumeKey) player.resumeKey = newKey();
 
         roomManager.bindSocket(socket.id, room.code, sessionToken);
         socket.join(room.code);
 
-        if (isReconnect) {
+        if (isReconnect && oldSocketId !== socket.id) {
           room.addSystemMessage(`${player.name} reconnected!`);
           io.to(room.code).emit(SOCKET_EVENTS.PLAYER_RECONNECTED, {
             sessionToken: player.sessionToken,
             name: player.name,
           });
-        } else {
+        } else if (!isReconnect) {
           room.addSystemMessage(`${player.name} joined the game!`);
           io.to(room.code).emit(SOCKET_EVENTS.PLAYER_JOINED, {
             sessionToken: player.sessionToken,
@@ -137,7 +202,7 @@ export function setupSocketHandlers(io) {
         }
 
         const state = room.toPublicState(sessionToken);
-        callback?.({ success: true, roomCode: room.code, state });
+        callback?.({ success: true, roomCode: room.code, state, resumeKey: room.players.get(sessionToken).resumeKey });
         broadcastRoomState(room);
       } catch (err) {
         console.error('join_room error:', err);
@@ -146,7 +211,7 @@ export function setupSocketHandlers(io) {
     });
 
     // 3. List Public Rooms
-    socket.on(SOCKET_EVENTS.LIST_PUBLIC_ROOMS, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.LIST_PUBLIC_ROOMS, (payload, callback) => {
       try {
         const publicRooms = roomManager.listPublicRooms();
         callback?.({ success: true, rooms: publicRooms });
@@ -156,9 +221,9 @@ export function setupSocketHandlers(io) {
     });
 
     // 4. Start Game (Host only)
-    socket.on(SOCKET_EVENTS.START_GAME, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.START_GAME, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'You are not in a room' });
         }
@@ -168,11 +233,10 @@ export function setupSocketHandlers(io) {
           return callback?.({ success: false, error: 'Only the room host can start the game' });
         }
 
-        if (room.status === ROOM_STATUS.PLAYING) {
-          return callback?.({ success: false, error: 'Game is already running' });
+        if (room.status !== ROOM_STATUS.LOBBY) {
+          return callback?.({ success: false, error: 'Return to the lobby before starting a new round' });
         }
-
-        const firstPlayer = room.players.get(room.turnPlayerSessionToken);
+        if ([...room.players.values()].filter(p => p.isOnline && !p.isSpectator).length < 2) return callback?.({ success: false, error: 'At least two online players are needed (or add a bot)' });
         room.addSystemMessage('The game has started! Players take turns calling numbers. First to 5 lines wins! 🏆');
 
         const handlers = getGameHandlers(room);
@@ -188,13 +252,14 @@ export function setupSocketHandlers(io) {
     });
 
     // 4b. CREATE BOT GAME (Instant Solo Play vs AI)
-    socket.on(SOCKET_EVENTS.CREATE_BOT_GAME, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.CREATE_BOT_GAME, (payload, callback) => {
       try {
         const { sessionToken, name, avatar, color } = payload || {};
-        if (!sessionToken) {
+        if (!validToken(sessionToken)) {
           return callback?.({ success: false, error: 'Session token is required' });
         }
 
+        handleUserLeave(socket);
         const room = roomManager.createRoom(
           {
             socketId: socket.id,
@@ -206,6 +271,7 @@ export function setupSocketHandlers(io) {
           { turnDurationSec: 45, maxPlayers: 2, isPublic: false }
         );
 
+        room.players.get(sessionToken).resumeKey = newKey();
         socket.join(room.code);
 
         // Add smart AI bot to room
@@ -217,7 +283,7 @@ export function setupSocketHandlers(io) {
         room.startGame(handlers);
 
         const state = room.toPublicState(sessionToken);
-        callback?.({ success: true, roomCode: room.code, state });
+        callback?.({ success: true, roomCode: room.code, state, resumeKey: room.players.get(sessionToken).resumeKey });
         io.to(room.code).emit(SOCKET_EVENTS.START_GAME, { roomCode: room.code });
         broadcastRoomState(room);
       } catch (err) {
@@ -227,9 +293,9 @@ export function setupSocketHandlers(io) {
     });
 
     // 4c. ADD BOT TO LOBBY (Host can fill empty slot with a bot)
-    socket.on(SOCKET_EVENTS.ADD_BOT, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.ADD_BOT, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'Not in a room' });
         }
@@ -248,7 +314,7 @@ export function setupSocketHandlers(io) {
         const bot = room.addBot(botName, 'robot', '#ff4757');
         room.addSystemMessage(`🤖 ${bot.name} joined the room!`);
 
-        callback?.({ success: true, bot });
+        callback?.({ success: true });
         broadcastRoomState(room);
       } catch (err) {
         callback?.({ success: false, error: err.message || 'Failed to add bot' });
@@ -256,17 +322,17 @@ export function setupSocketHandlers(io) {
     });
 
     // 5. CALL NUMBER (Active player calls a number on their turn)
-    socket.on(SOCKET_EVENTS.CALL_NUMBER, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.CALL_NUMBER, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'Not in a room' });
         }
 
         const { room, sessionToken } = record;
-        const number = Number(payload?.number);
+        const number = payload?.number;
 
-        if (!number || isNaN(number)) {
+        if (!Number.isInteger(number)) {
           return callback?.({ success: false, error: 'Invalid number' });
         }
 
@@ -295,8 +361,6 @@ export function setupSocketHandlers(io) {
           // Trigger bot marking for this called number
           room.triggerBotMarking(number, handlers.onBotMarked, handlers.onGameOver);
 
-          // If next turn is a bot, trigger it
-          room.checkAndTriggerBotTurn(handlers.onBotCall, handlers.onGameOver);
         }
 
         callback?.({ success: true, result });
@@ -307,15 +371,15 @@ export function setupSocketHandlers(io) {
     });
 
     // 6. MARK NUMBER (Opponents click a called number on their card)
-    socket.on(SOCKET_EVENTS.MARK_NUMBER, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.MARK_NUMBER, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'Not in a room' });
         }
 
         const { room, sessionToken } = record;
-        const number = Number(payload?.number);
+        const number = payload?.number;
         const player = room.players.get(sessionToken);
 
         const result = room.markNumber(sessionToken, number);
@@ -346,10 +410,10 @@ export function setupSocketHandlers(io) {
     });
 
     // 7. Pause Game
-    socket.on(SOCKET_EVENTS.PAUSE_GAME, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.PAUSE_GAME, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
-        if (!record || !record.room) return;
+        const record = activeBinding(socket);
+        if (!record || !record.room) return callback?.({success:false,error:'Not in a room'});
         const { room, sessionToken } = record;
         if (room.hostSessionToken !== sessionToken) {
           return callback?.({ success: false, error: 'Only host can pause' });
@@ -360,55 +424,45 @@ export function setupSocketHandlers(io) {
           room.addSystemMessage('The game was paused by the host.');
           callback?.({ success: true });
           broadcastRoomState(room);
-        }
+        } else callback?.({success:false,error:'Game is not active'});
       } catch (err) {
         callback?.({ success: false, error: err.message });
       }
     });
 
     // 8. Resume Game
-    socket.on(SOCKET_EVENTS.RESUME_GAME, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.RESUME_GAME, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
-        if (!record || !record.room) return;
+        const record = activeBinding(socket);
+        if (!record || !record.room) return callback?.({success:false,error:'Not in a room'});
         const { room, sessionToken } = record;
         if (room.hostSessionToken !== sessionToken) {
           return callback?.({ success: false, error: 'Only host can resume' });
         }
 
-        const resumed = room.resumeGame(
-          (timeRemaining) => io.to(room.code).emit('turn_tick', { timeRemaining }),
-          (autoCallResult) => {
-            room.addSystemMessage(`⏰ Auto-called ${autoCallResult.number}!`, 'call');
-            io.to(room.code).emit(SOCKET_EVENTS.NUMBER_CALLED, autoCallResult);
-            broadcastRoomState(room);
-          },
-          (gameOverResult) => {
-            io.to(room.code).emit(SOCKET_EVENTS.GAME_OVER, gameOverResult);
-            broadcastRoomState(room);
-          }
-        );
+        const resumed = room.resumeGame(getGameHandlers(room));
 
         if (resumed) {
           room.addSystemMessage('The game resumed.');
           callback?.({ success: true });
           broadcastRoomState(room);
-        }
+        } else callback?.({success:false,error:'Game is not paused'});
       } catch (err) {
         callback?.({ success: false, error: err.message });
       }
     });
 
     // 9. Play Again
-    socket.on(SOCKET_EVENTS.PLAY_AGAIN, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.PLAY_AGAIN, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
-        if (!record || !record.room) return;
+        const record = activeBinding(socket);
+        if (!record || !record.room) return callback?.({success:false,error:'Not in a room'});
         const { room, sessionToken } = record;
         if (room.hostSessionToken !== sessionToken) {
           return callback?.({ success: false, error: 'Only host can reset game' });
         }
 
+        if (room.status !== ROOM_STATUS.GAME_OVER) return callback?.({success:false,error:'Finish the current round first'});
         const hasBots = Array.from(room.players.values()).some((p) => p.isBot);
         room.resetForNewGame();
 
@@ -431,15 +485,18 @@ export function setupSocketHandlers(io) {
     });
 
     // 10. Live Chat Message
-    socket.on(SOCKET_EVENTS.CHAT_MESSAGE, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.CHAT_MESSAGE, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'Not in a room' });
         }
 
         const { room, sessionToken } = record;
-        const text = payload?.text || '';
+        const text = payload?.text;
+        if (typeof text !== 'string' || text.length > 2000) {
+          return callback?.({ success: false, error: 'Message must be text (maximum 2000 characters)' });
+        }
         const msg = room.addChatMessage(sessionToken, text);
 
         if (msg) {
@@ -454,20 +511,24 @@ export function setupSocketHandlers(io) {
     });
 
     // 10b. Real-Time Floating Emoji Reaction
-    socket.on(SOCKET_EVENTS.REACTION_EMOJI, (payload) => {
+    onRequest(SOCKET_EVENTS.REACTION_EMOJI, (payload) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) return;
         const { room, sessionToken } = record;
         const player = room.players.get(sessionToken);
-        const emoji = String(payload?.emoji || '🎉').slice(0, 6);
+        if (typeof payload?.emoji !== 'string' || !payload.emoji.trim() || payload.emoji.length > 16) return;
+        const now = Date.now();
+        if (now - lastReactionAt < 250) return;
+        lastReactionAt = now;
+        const emoji = payload.emoji;
 
         io.to(room.code).emit(SOCKET_EVENTS.REACTION_EMOJI, {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           emoji,
           senderSessionToken: sessionToken,
           senderName: player ? player.name : 'Someone',
-          senderColor: player ? player.avatarColor : '#0084ff',
+          senderColor: player?.color || '#0084ff',
           xPos: Math.floor(Math.random() * 70) + 15,
           timestamp: Date.now(),
         });
@@ -477,9 +538,9 @@ export function setupSocketHandlers(io) {
     });
 
     // 10c. Update Character / Profile in Room
-    socket.on(SOCKET_EVENTS.UPDATE_PROFILE, (payload, callback) => {
+    onRequest(SOCKET_EVENTS.UPDATE_PROFILE, (payload, callback) => {
       try {
-        const record = roomManager.getRoomBySocket(socket.id);
+        const record = activeBinding(socket);
         if (!record || !record.room) {
           return callback?.({ success: false, error: 'Not in a room' });
         }
@@ -492,7 +553,7 @@ export function setupSocketHandlers(io) {
 
         if (player) {
           broadcastRoomState(room);
-          callback?.({ success: true, player });
+          callback?.({ success: true });
         }
       } catch (err) {
         callback?.({ success: false, error: err.message });
@@ -500,7 +561,7 @@ export function setupSocketHandlers(io) {
     });
 
     // 11. Leave Room
-    socket.on(SOCKET_EVENTS.LEAVE_ROOM, () => {
+    onRequest(SOCKET_EVENTS.LEAVE_ROOM, () => {
       handleUserLeave(socket);
     });
 
@@ -532,18 +593,14 @@ export function setupSocketHandlers(io) {
     if (isDisconnect) {
       room.handleDisconnect(sessionToken, () => {
         room.addSystemMessage(`${playerName} left the game (disconnected).`);
-        broadcastRoomState(room);
+        reconcileRoom(room);
       });
       room.addSystemMessage(`${playerName} lost connection.`);
       broadcastRoomState(room);
     } else {
       room.removePlayer(sessionToken);
       room.addSystemMessage(`${playerName} left the room.`);
-      broadcastRoomState(room);
-    }
-
-    if (room.players.size === 0) {
-      roomManager.deleteRoom(room.code);
+      reconcileRoom(room);
     }
   }
 }
