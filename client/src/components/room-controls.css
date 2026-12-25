@@ -51,3 +51,8 @@
 @media(prefers-reduced-motion:reduce){.bingo-room-header button{transition:none;}}
 @media(max-width:639px){.bingo-room-header__leave span{display:none;}}
 @media(max-width:479px){.bingo-room-header__code-label{display:none;}}
+
+/* Private-room host control: stays with the turn status, not the crowded mobile toolbar. */
+.bingo-room-header__pause{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;min-height:44px;min-width:44px;padding:6px 9px;border:1px solid #72a6c8;border-radius:8px;background:#07436d;color:#fff;font-size:12px;cursor:pointer;}
+.bingo-room-header__pause:disabled{opacity:.6;cursor:wait;}
+.bingo-room-header__status:has(.bingo-room-header__pause){flex-wrap:wrap;gap:6px 10px;}

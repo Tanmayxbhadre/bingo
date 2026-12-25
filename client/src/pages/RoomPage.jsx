@@ -87,14 +87,20 @@ export function RoomPage() {
   };
 
   useEffect(() => {
+    let active = true;
     if (roomCode && connected && !joinFailed) {
       if (!roomState || roomState.roomCode !== roomCode.toUpperCase()) {
-        joinRoom(roomCode).catch(() => {
-          setJoinFailed(true);
+        joinRoom(roomCode, {routeRecovery: true}).then(result => {
+          // A deliberately left room must never be rejoined by route recovery.
+          // If that route is still displayed, recover to Home instead of waiting.
+          if (active && result?.cancelled) navigate('/', { replace: true });
+        }).catch(() => {
+          if (active) setJoinFailed(true);
         });
       }
     }
-  }, [roomCode, roomState?.roomCode, connected, joinFailed]);
+    return () => { active = false; };
+  }, [roomCode, roomState?.roomCode, connected, joinFailed, navigate]);
 
   useEffect(() => {
     if (!roomState && !roomCode) {
@@ -243,8 +249,9 @@ export function RoomPage() {
   const turnPlayerName = roomState.turnPlayerName || 'Opponent';
   const callerName = roomState.players?.find(p => p.sessionToken === roomState.currentCallerSessionToken)?.name || 'A player';
   const currentCalled = !isGameOver ? roomState.currentCalledNumber : null;
+  const watchCalled = roomState.calledNumbers.at(-1);
   const me = roomState.players?.find((p) => p.sessionToken === sessionToken);
-  const opponents = roomState.players?.filter((p) => p.sessionToken !== sessionToken) || [];
+  const opponents = roomState.players?.filter((p) => p.sessionToken !== sessionToken && !p.isSpectator) || [];
 
   return (
     <div className="room-page min-h-[100dvh] flex flex-col justify-between">
@@ -455,7 +462,7 @@ export function RoomPage() {
                       : 'text-white hover:bg-white/10'
                   }`}
                 >
-                  🎯 Card
+                  {roomState.isSpectator ? '👀 Watch' : '🎯 Card'}
                 </button>
                 <button
                   type="button"
@@ -492,7 +499,7 @@ export function RoomPage() {
 
             {!desktop && mobileTab !== 'card' && (
               <div className="room-panel-return">
-                <button type="button" onClick={returnToCard}><ArrowLeft size={18} aria-hidden="true" /> Back to card</button>
+                <button type="button" onClick={returnToCard}><ArrowLeft size={18} aria-hidden="true" /> {roomState.isSpectator ? 'Back to watch' : 'Back to card'}</button>
                 <span role="status">{!connected ? 'Reconnecting…' : isGameOver ? 'Round complete' : roomState.isSpectator ? 'Watching this round' : isMyTurn ? 'Your turn to call' : currentCalled ? `Last call: ${currentCalled}` : `${turnPlayerName}’s turn`}</span>
               </div>
             )}
@@ -505,7 +512,7 @@ export function RoomPage() {
               {/* Middle Column: Central Game Board & Action Banner */}
               <div id="room-card-view" className={`game-center flex-1 w-full max-w-lg flex flex-col items-center space-y-3 ${mobileTab === 'card' ? 'flex' : 'hidden lg:flex'}`}>
                 {/* Turn Callout Banner */}
-                <div className={`room-turn-guidance w-full text-center ${!isGameOver && !roomState.isSpectator && roomState.status !== ROOM_STATUS.PAUSED && roomState.calledNumbers.length < 25 && roomState.turnPlayerSessionToken && (isMyTurn || !currentCalled) ? 'room-turn-guidance--repeat' : ''}`}>
+                <div hidden={roomState.isSpectator} className={`room-turn-guidance w-full text-center ${!isGameOver && !roomState.isSpectator && roomState.status !== ROOM_STATUS.PAUSED && roomState.calledNumbers.length < 25 && roomState.turnPlayerSessionToken && (isMyTurn || !currentCalled) ? 'room-turn-guidance--repeat' : ''}`}>
                   {isGameOver ? (
                     <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2">
                       <span>🏆</span>
@@ -544,7 +551,16 @@ export function RoomPage() {
 
                 {/* 5x5 skribbl Bingo Card */}
                 <div className="game-board-block w-full">
-                <SkribblBingoCard
+                {roomState.isSpectator ? (
+                  <section className="room-watch" aria-label={isGameOver ? 'Round complete' : 'Watch this round'}>
+                    <h2>{isGameOver ? 'Round complete' : 'Watch this round'}</h2>
+                    <p>You’ll get your own card when the host starts the next round.</p>
+                    <div className="room-watch__call" aria-live="polite"><span>{isGameOver ? 'Final call' : 'Latest call'}</span><strong>{watchCalled ?? '—'}</strong><span>{watchCalled != null ? `${roomState.calledNumbers.length} numbers called` : isGameOver ? 'No numbers called' : 'Waiting for the first call'}</span></div>
+                    <h3>{isGameOver ? 'Final standings' : 'Current standings'}</h3>
+                    <ol>{[...roomState.players].filter(player => !player.isSpectator).sort((a, b) => (b.completedCount || 0) - (a.completedCount || 0)).map(player => <li key={player.sessionToken}><span>{player.name}{!isGameOver && player.sessionToken === roomState.turnPlayerSessionToken ? ' · Calling' : ''}</span><strong>{player.completedCount || 0} {(player.completedCount || 0) === 1 ? 'line' : 'lines'}</strong></li>)}</ol>
+                    <small>Five completed lines wins. You can chat and react while you watch.</small>
+                  </section>
+                ) : <SkribblBingoCard
                   key={roomState.roundId || roomState.roomCode}
                   visible={desktop || mobileTab === 'card'}
                   status={roomState.status}
@@ -560,18 +576,18 @@ export function RoomPage() {
                   winningCells={roomState.myWinningCells}
                   completedCount={roomState.myCompletedCount}
                   completedLines={roomState.myCompletedLines || []}
-                />
+                />}
                 </div>
 
                 {/* Mobile Opponent Quick Matchup HUD (Fills empty mobile space with valuable game context) */}
-                {opponents.length > 0 && (
+                {!roomState.isSpectator && opponents.length > 0 && (
                   <div className="w-full flex lg:hidden items-center justify-between bg-white/95 backdrop-blur-sm border-2 border-[#0b2c4d] rounded-2xl px-3 py-1.5 shadow-[0_3px_0_#072847]">
                     {/* You */}
                     <div className="flex items-center space-x-1.5 min-w-0">
                       <CharacterAvatar id={me?.avatar} color={me?.color || '#55b338'} size={28} />
                       <div className="truncate">
                         <div className="font-black text-[#072847] text-[11px] truncate">{me?.name || 'You'}</div>
-                        <div className="text-[10px] font-black text-emerald-600">⭐ {roomState.myCompletedCount || 0}/5</div>
+                        <div className="text-[10px] font-black text-emerald-600">⭐ {roomState.myCompletedCount || 0} {roomState.myCompletedCount === 1 ? 'line' : 'lines'}</div>
                       </div>
                     </div>
 
@@ -596,7 +612,7 @@ export function RoomPage() {
                             <CharacterAvatar id={opp.avatar} color={opp.color || '#0084ff'} size={24} />
                             <div className="truncate max-w-[64px]">
                               <div className="font-extrabold text-[#072847] text-[10px] truncate">{opp.name}</div>
-                              <div className="text-[9px] font-black text-amber-700">⭐ {opp.completedCount || 0}/5</div>
+                              <div className="text-[9px] font-black text-amber-700">⭐ {opp.completedCount || 0} {opp.completedCount === 1 ? 'line' : 'lines'}</div>
                             </div>
                           </div>
                         );

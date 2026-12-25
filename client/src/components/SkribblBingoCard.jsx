@@ -80,6 +80,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
   ];
 
   const hasCurrentCalledToMark = !isGameOver && currentCalledNumber && !card.find((c) => c.number === currentCalledNumber)?.marked;
+  const unmarkedCalledCount = card.filter(cell => calledSet.has(cell.number) && !cell.marked).length;
 
   return (
     <div className="bingo-board-shell flex flex-col items-center w-full max-w-lg mx-auto select-none">
@@ -89,10 +90,14 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
           ? 'Reconnecting. Board controls are temporarily unavailable.'
           : isGameOver
           ? 'Game over!'
+          : status === ROOM_STATUS.PAUSED
+          ? 'Round paused. Board controls are temporarily unavailable.'
           : isMyTurn
           ? "It's your turn to call a number from 1 to 25."
           : currentCalledNumber
           ? `Number ${currentCalledNumber} was called. Check your card to mark it.`
+          : status === ROOM_STATUS.PLAYING
+          ? 'Round in progress. Waiting for the first number to be called.'
           : 'Waiting for round to begin.'}
       </div>
 
@@ -226,6 +231,12 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
         </button>
       )}
 
+      {canPlay && !isGameOver && unmarkedCalledCount > 0 && (
+        <p className="bingo-board-mark-reminder" role="status">
+          {unmarkedCalledCount} called {unmarkedCalledCount === 1 ? 'number' : 'numbers'} to mark · tap the highlighted cells
+        </p>
+      )}
+
       {/* B-I-N-G-O 3D Chunky Toy Blocks */}
       <div className="bingo-board-progress flex items-center justify-center space-x-2 sm:space-x-3 mt-3" aria-hidden="true">
         {bingoLetters.map((item, idx) => {
@@ -261,8 +272,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
       <div role="status" aria-live="polite" className="bingo-board-count text-[11px] sm:text-xs font-black text-[#072847] mt-2 tracking-wide uppercase flex items-center justify-center space-x-1.5 bg-white/95 px-4 py-1.5 rounded-full border-2 border-[#0b2c4d] shadow-[0_2px_0_#072847]">
         <span>🏆</span>
         <span>
-          {completedCount} of 5 Lines Completed
-          {completedCount === 4 ? ' · One more to win' : ''}
+          {isGameOver || completedCount >= 5
+            ? `${completedCount} ${completedCount === 1 ? 'line' : 'lines'} completed${isGameOver ? ' · Round complete' : ''}`
+            : `${completedCount} of 5 lines completed${completedCount === 4 ? ' · One more to win' : ''}`}
         </span>
         {completedCount >= 5 ? <span>🎉 BINGO!</span> : null}
       </div>

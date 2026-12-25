@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Copy, Check, Volume2, VolumeX, LogOut, WifiOff } from 'lucide-react';
+import { Clock, Copy, Check, Volume2, VolumeX, LogOut, WifiOff, Pause, Play } from 'lucide-react';
 import { useGame, useTurnTime } from '../context/GameContext.jsx';
 import { SkribblLogo } from './SkribblLogo.jsx';
 import { sounds } from '../services/soundEffects.js';
@@ -9,8 +9,18 @@ import './room-controls.css';
 
 export function SkribblHeader() {
   const navigate = useNavigate();
-  const { roomState, leaveRoom, isMuted, toggleSound, connected } = useGame();
+  const { roomState, leaveRoom, isMuted, toggleSound, connected, pauseGame, resumeGame } = useGame();
   const [copyState, setCopyState] = useState('');
+  const [pausePending, setPausePending] = useState(false);
+  const pauseLock = useRef(false);
+  const handlePause = async () => {
+    if (pauseLock.current || !connected || !isOnline) return;
+    pauseLock.current = true;
+    setPausePending(true);
+    try { await (roomState?.status === ROOM_STATUS.PAUSED ? resumeGame() : pauseGame()); }
+    catch { /* GameContext exposes the server error in the room. */ }
+    finally { pauseLock.current = false; setPausePending(false); }
+  };
   const copyTimer = useRef(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
@@ -42,6 +52,7 @@ export function SkribblHeader() {
   const isPlaying = roomState?.status === ROOM_STATUS.PLAYING;
   const isPaused = roomState?.status === ROOM_STATUS.PAUSED;
   const disconnected = !isOnline || !connected;
+  const canPause = roomState?.isHost && roomState?.isPublic === false && (isPlaying || isPaused);
   const isMyTurn = roomState?.isMyTurn;
   const turnPlayerName = roomState?.turnPlayerName || 'Other player';
   const currentCalled = roomState?.currentCalledNumber;
@@ -68,6 +79,9 @@ export function SkribblHeader() {
               <span className="bingo-room-header__turn">{isMyTurn ? 'Your turn · choose a number' : currentCalled ? `Number ${currentCalled} called` : `${turnPlayerName}’s turn`}</span>
               <span className="bingo-room-header__clock"><Clock size={14} aria-hidden="true" /><TurnClock /></span>
             </> : <span>Invite friends with your room code</span>}
+          {canPause && <button type="button" className="bingo-room-header__pause" onClick={handlePause} disabled={pausePending || disconnected} aria-label={isPaused ? 'Resume game' : 'Pause game'} aria-busy={pausePending}>
+            {isPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}<span>{pausePending ? 'Wait…' : isPaused ? 'Resume' : 'Pause'}</span>
+          </button>}
         </div>
       </div>
       <p className={copyState ? 'bingo-room-header__copy-message' : 'sr-only'} role="status">{copyState === 'copied' ? 'Room code copied. Share it with your friends.' : copyState === 'failed' ? <>Copy unavailable. Select this code to share: <strong>{roomState?.roomCode}</strong></> : ''}</p>

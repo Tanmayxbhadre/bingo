@@ -282,13 +282,13 @@ export function HomePage() {
             <button type="button" onClick={() => { fetchPublicRooms(); setShowPublicModal(true); }} disabled={isLoading || !connected}>Browse rooms <span>({publicRooms.length})</span></button>
           </div>
           <p className="home-public-hint">Public play joins a waiting room or opens one for others.</p>
-          <details className="home-stats"><summary>Your player stats</summary><PlayerStatsCard /></details>
+          <details className="home-stats"><summary>Your player stats</summary><p className="home-stats-note">Saved on this browser · Includes solo practice</p><PlayerStatsCard /></details>
         </section>
 
         {/* Rules Guide Modal */}
         {showRulesModal && (
-          <div id="game-rules-dialog" role="dialog" aria-modal="true" aria-label="How to Play" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
-            <div className="bg-gradient-to-b from-white via-white to-sky-50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-4 relative">
+          <div id="game-rules-dialog" role="dialog" aria-modal="true" aria-label="How to Play" tabIndex={-1} className="game-dialog home-rules-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="home-rules-card bg-gradient-to-b from-white via-white to-sky-50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-4 relative">
               <div className="text-center">
                 <div className="inline-block bg-yellow-100 text-yellow-900 font-black text-xs uppercase px-3 py-1 rounded-full border border-yellow-300 mb-1">
                   📖 QUICK RULEBOOK
@@ -301,7 +301,7 @@ export function HomePage() {
                   <span className="text-2xl">🎯</span>
                   <div>
                     <span className="font-black text-[#0b2c4d] block">1. 5×5 Card Setup</span>
-                    Every player receives a 5×5 grid with numbers 1 to 25 randomly arranged.
+                    Your card has every number from 1 to 25, shuffled into a 5×5 grid.
                   </div>
                 </div>
 
@@ -309,7 +309,7 @@ export function HomePage() {
                   <span className="text-2xl">🗣️</span>
                   <div>
                     <span className="font-black text-amber-950 block">2. Call &amp; Stamp Numbers</span>
-                    Players take turns calling a number. When a number is called, tap it on your card to stamp it <span className="text-rose-600 font-black">✕</span>!
+                    On your turn, tap an uncalled number to call and stamp it. After another player calls, tap the highlighted number to stamp it <span className="text-rose-600 font-black">✕</span>. You can stamp missed calls later.
                   </div>
                 </div>
 
@@ -317,7 +317,7 @@ export function HomePage() {
                   <span className="text-2xl">🏆</span>
                   <div>
                     <span className="font-black text-emerald-950 block">3. Race to 5 Lines</span>
-                    Complete 5 full lines (horizontal, vertical, or diagonal). The first player to complete 5 lines wins. Your win is checked automatically.
+                    Complete any five full rows, columns or diagonals to win. The game checks your stamped lines automatically.
                   </div>
                 </div>
               </div>

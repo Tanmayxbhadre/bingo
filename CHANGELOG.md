@@ -1,5 +1,14 @@
 # Changelog
 
+## Mobile UX and playtest refinements (2026-12-25)
+
+- Rebuilt mobile home, room, board, profile, chat and result screens with clear touch controls, lighter effects, and accessible focus/connection states.
+- Prevented stale call acknowledgments and redundant duplicate-mark state broadcasts.
+- Fixed an intentional Leave racing the route recovery effect, avoiding ghost rejoining and false room errors while preserving explicit joins and reconnects.
+- Clarified rules and actual completed-line results; added a missed-mark reminder, private host Pause/Resume, and a spectator Watch view with live/final standings.
+- Clarified that career stats are browser-local and include solo practice. Bumped the service-worker cache for the release.
+- Validated 120 automated tests and controlled browser gameplay, including mobile layouts, host migration, late join, victory and rematch. Physical-device performance remains unverified.
+
 ## Mobile performance hotfix (2026-12-23)
 
 - Isolated countdown and reaction rendering, reused unchanged room state, and deferred hidden gameplay panels.

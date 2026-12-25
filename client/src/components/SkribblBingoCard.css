@@ -54,3 +54,14 @@
   .bingo-board-shell .bingo-board-cell { transition: none !important; }
   .bingo-board-shell .bingo-board-cell:not(:disabled):active { transform: none; }
 }
+
+.bingo-board-shell .bingo-board-mark-reminder {
+  margin: 6px 0 0;
+  padding: 2px 6px;
+  color: #674109;
+  background: #fff2ce;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}

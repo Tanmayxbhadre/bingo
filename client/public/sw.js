@@ -1,6 +1,6 @@
 // Keep mutable HTML fresh on every navigation. Only versioned static assets
 // use cache-first; a new release must not strand returning players on old JS.
-const CACHE_NAME = 'bingo-io-v1.7';
+const CACHE_NAME = 'bingo-io-v1.8';
 const SHELL = '/index.html';
 const ICONS = ['/manifest.json','/icon-192.svg','/icon-512.svg'];
 const isHashedAsset = url => url.pathname.startsWith('/assets/');

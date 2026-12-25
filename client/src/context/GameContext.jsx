@@ -88,6 +88,8 @@ export function GameProvider({ children }) {
 
   const socketRef = useRef(null);
   const currentRoomCodeRef = useRef(null);
+  // Route recovery must not undo an intentional Leave during navigation.
+  const lastLeftRoomRef = useRef(null);
   const recordedMatchRef = useRef(session.getItem('bingo_last_round'));
   const callingRef = useRef(null);
   if (!callingRef.current) callingRef.current = createPendingRequest();
@@ -389,7 +391,12 @@ export function GameProvider({ children }) {
     });
   };
 
-  const joinRoom = (code, {requireLobby = false} = {}) => {
+  const joinRoom = (code, {requireLobby = false, routeRecovery = false} = {}) => {
+    const normalizedCode = code.toUpperCase().trim();
+    if (routeRecovery && lastLeftRoomRef.current === normalizedCode) {
+      return Promise.resolve({cancelled: true});
+    }
+    if (!routeRecovery) lastLeftRoomRef.current = null;
     return new Promise((resolve, reject) => {
       if (!socketRef.current) return reject(new Error('Socket not connected'));
       setError(null);
@@ -423,6 +430,7 @@ export function GameProvider({ children }) {
   };
 
   const leaveRoom = () => {
+    lastLeftRoomRef.current = currentRoomCodeRef.current || roomSnapshotRef.current?.roomCode || null;
     roomRequestRef.current += 1;
     callingRef.current.cancel();
     currentRoomCodeRef.current = null;

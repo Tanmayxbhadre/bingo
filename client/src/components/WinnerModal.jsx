@@ -118,7 +118,7 @@ export function WinnerModal({ winner }) {
         </div>
         <div className="winner-content">
           <p id="winner-summary" className="winner-summary">
-            {isMe ? 'You completed five lines first.' : <><strong>{winner?.name || 'The winner'}</strong> completed five lines first.</>}
+            {isMe ? 'You reached the five-line goal first.' : <><strong>{winner?.name || 'The winner'}</strong> reached the five-line goal first.</>}
           </p>
           <div className="winner-spotlight">
             <CharacterAvatar id={winner?.avatar} color={winner?.color || '#55b338'} size={56} />
@@ -131,7 +131,7 @@ export function WinnerModal({ winner }) {
           <dl className="winner-summary-stats">
             <div><dt>Numbers called</dt><dd>{numbersCalledCount} <span>/ 25</span></dd></div>
             <div><dt>{roomState?.isSpectator ? 'Watching' : 'Your lines'}</dt>
-              <dd>{roomState?.isSpectator ? 'Spectator' : <>{myLines}<span> / 5 to win</span></>}</dd>
+              <dd>{roomState?.isSpectator ? 'Spectator' : <>{myLines}<span> {myLines === 1 ? 'line completed' : 'lines completed'}</span></>}</dd>
             </div>
           </dl>
           {stats && !roomState?.isSpectator && <p className="winner-career">

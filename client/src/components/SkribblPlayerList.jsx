@@ -15,7 +15,7 @@ export const SkribblPlayerList = memo(function SkribblPlayerList({players = [], 
         const offline = p.isOnline === false;
         const turn = status === ROOM_STATUS.PLAYING && !finished && !offline && p.sessionToken === turnPlayerSessionToken;
         const count = Math.max(0, Number(p.completedCount) || 0);
-        const label = winner ? 'Winner' : offline ? 'Disconnected · waiting to rejoin' : status === ROOM_STATUS.PAUSED ? 'Game paused' : turn ? (isMe ? 'Your turn' : 'Calling now') : status === ROOM_STATUS.LOBBY ? 'In the lobby' : finished ? 'Round finished' : 'Waiting for turn';
+        const label = winner ? 'Winner' : p.isSpectator ? 'Watching · plays next round' : offline ? 'Disconnected · waiting to rejoin' : status === ROOM_STATUS.PAUSED ? 'Game paused' : turn ? (isMe ? 'Your turn' : 'Calling now') : status === ROOM_STATUS.LOBBY ? 'In the lobby' : finished ? 'Round finished' : 'Waiting for turn';
         return <li key={p.sessionToken} className={`bingo-player ${isMe ? 'is-me' : ''} ${turn ? 'is-turn' : ''} ${winner ? 'is-winner' : ''} ${offline ? 'is-offline' : ''}`}>
           <div className="bingo-player__identity">
             <div className="bingo-player__avatar" aria-hidden="true"><CharacterAvatar id={p.avatar} color={p.color || '#55b338'} size={40} /></div>
@@ -25,10 +25,10 @@ export const SkribblPlayerList = memo(function SkribblPlayerList({players = [], 
               {p.isHost && <span className="bingo-player__host"><Crown size={12} aria-hidden="true" />Host</span>}
             </div>
           </div>
-          <div className="bingo-player__progress" aria-label={`${p.name} has ${count} of ${GAME_CONFIG.WINNING_LINE_COUNT} lines completed`}>
+          {!p.isSpectator && <div className="bingo-player__progress" aria-label={`${p.name} has ${count} lines completed`}>
             <div className="bingo-player__segments" aria-hidden="true">{Array.from({length:GAME_CONFIG.WINNING_LINE_COUNT},(_, i)=><span key={i} className={i < count ? 'is-complete' : ''}>{i < count ? '✓' : ''}</span>)}</div>
-            <span>{count}/5 lines</span>
-          </div>
+            <span>{count} {count === 1 ? 'line' : 'lines'}</span>
+          </div>}
           {isMe && winStreak > 0 && <p className="bingo-player__streak">🔥 {winStreak} win streak</p>}
         </li>;
       })}
