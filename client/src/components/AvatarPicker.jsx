@@ -20,6 +20,8 @@ export function AvatarPicker({ selectedAvatar, onSelect }) {
                 onSelect(av.emoji);
               }}
               title={av.label}
+              aria-label={av.label}
+              aria-pressed={isSelected}
               className={`flex items-center justify-center text-2xl sm:text-3xl h-11 sm:h-12 rounded-2xl transition-all duration-150 transform ${
                 isSelected
                   ? 'bg-yellow-400 border-3 border-white scale-110 shadow-bouncy -translate-y-1'

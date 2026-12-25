@@ -5,7 +5,7 @@
 @layer base {
   body {
     @apply m-0 p-0 overflow-x-hidden text-slate-900;
-    font-family: 'Fredoka', 'Comic Neue', cursive, system-ui, sans-serif;
+    font-family: 'Fredoka', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     background: radial-gradient(circle at 50% 10%, #38bdf8 0%, #0ea5e9 28%, #0284c7 62%, #0369a1 100%);
     min-height: 100vh;
   }
@@ -142,7 +142,7 @@
   position: relative;
   border-radius: 9999px;
   box-shadow: inset 0 -3px 4px rgba(0, 0, 0, 0.35), 0 3px 6px rgba(7, 43, 77, 0.25);
-  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
   cursor: pointer;
 }
 .jelly-gem::before {
@@ -157,8 +157,10 @@
   transform: rotate(-25deg);
   pointer-events: none;
 }
+@media (hover: hover) and (pointer: fine) {
 .jelly-gem:hover {
   transform: scale(1.15) translateY(-1px);
+}
 }
 .jelly-gem.active {
   transform: scale(1.28) translateY(-2px);
@@ -178,12 +180,14 @@
   box-shadow: 0 8px 0 0 #0f3d20, 0 16px 28px rgba(34, 197, 94, 0.42);
   color: #ffffff;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
-  transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .btn-arcade-green:hover:not(:disabled) {
   background: linear-gradient(180deg, #a7f3d0 0%, #4ade80 35%, #22c55e 75%, #16a34a 100%);
   transform: translateY(-2px);
   box-shadow: 0 10px 0 0 #0f3d20, 0 20px 32px rgba(34, 197, 94, 0.55);
+}
 }
 .btn-arcade-green:active:not(:disabled) {
   transform: translateY(6px);
@@ -196,12 +200,14 @@
   box-shadow: 0 6px 0 0 #3b0764, 0 12px 22px rgba(168, 85, 247, 0.4);
   color: #ffffff;
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
-  transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .btn-arcade-purple:hover:not(:disabled) {
   background: linear-gradient(180deg, #e9d5ff 0%, #c084fc 35%, #9333ea 75%, #6b21a8 100%);
   transform: translateY(-2px);
   box-shadow: 0 8px 0 0 #3b0764, 0 16px 26px rgba(168, 85, 247, 0.5);
+}
 }
 .btn-arcade-purple:active:not(:disabled) {
   transform: translateY(4px);
@@ -216,12 +222,14 @@
   color: #ffffff;
   font-weight: 900;
   text-shadow: 0 2px 2px rgba(0, 0, 0, 0.25);
-  transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .skribbl-btn-green:hover:not(:disabled) {
   background: linear-gradient(180deg, #6ee7b7 0%, #34d399 50%, #10b981 100%);
   transform: translateY(-2px);
   box-shadow: 0 8px 0 0 #0f3d20, 0 14px 25px rgba(34, 197, 94, 0.45);
+}
 }
 .skribbl-btn-green:active:not(:disabled) {
   transform: translateY(4px);
@@ -235,12 +243,14 @@
   color: #ffffff;
   font-weight: 900;
   text-shadow: 0 2px 2px rgba(0, 0, 0, 0.25);
-  transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .skribbl-btn-blue:hover:not(:disabled) {
   background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 50%, #2563eb 100%);
   transform: translateY(-2px);
   box-shadow: 0 7px 0 0 #07273d, 0 12px 20px rgba(14, 165, 233, 0.45);
+}
 }
 .skribbl-btn-blue:active:not(:disabled) {
   transform: translateY(3px);
@@ -254,12 +264,14 @@
   color: #ffffff;
   font-weight: 900;
   text-shadow: 0 2px 2px rgba(0, 0, 0, 0.25);
-  transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .skribbl-btn-orange:hover:not(:disabled) {
   background: linear-gradient(180deg, #fde047 0%, #facc15 50%, #eab308 100%);
   transform: translateY(-2px);
   box-shadow: 0 7px 0 0 #431407, 0 12px 20px rgba(249, 115, 22, 0.45);
+}
 }
 .skribbl-btn-orange:active:not(:disabled) {
   transform: translateY(3px);
@@ -272,12 +284,14 @@
   box-shadow: 0 5px 0 0 #422006, 0 8px 16px rgba(250, 204, 21, 0.35);
   color: #422006;
   font-weight: 900;
-  transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 120ms ease-out;
 }
+@media (hover: hover) and (pointer: fine) {
 .skribbl-btn-yellow:hover:not(:disabled) {
   background: linear-gradient(180deg, #fef9c3 0%, #fde047 50%, #facc15 100%);
   transform: translateY(-2px);
   box-shadow: 0 7px 0 0 #422006, 0 12px 20px rgba(250, 204, 21, 0.45);
+}
 }
 .skribbl-btn-yellow:active:not(:disabled) {
   transform: translateY(3px);
@@ -455,16 +469,42 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   [class*="transition-all"] { transition-property:transform, opacity !important; transition-duration:90ms !important; }
   .game-bg-pattern { background-size:32px 32px; }
 }
-@media (hover:none) {
+@media (hover: none) {
   .bingo-cell:hover, .btn-arcade-green:hover, .btn-arcade-purple:hover,
   .skribbl-btn-blue:hover, .skribbl-btn-orange:hover, .skribbl-btn-green:hover, .skribbl-btn-yellow:hover {
-    transform:none;
+    transform: none;
   }
-  .bingo-cell:not(:disabled):active {transform:scale(.97)}
+  .bingo-cell:not(:disabled):active { transform: scale(.97); }
 }
 @media (prefers-reduced-motion:reduce) {
   .animate-pop, .bingo-reaction {animation:none !important}
 }
 @media (max-width: 1023px), (pointer:coarse) {
   body, .font-game { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+}
+
+
+/* Lightweight static backdrop scrolls with the document instead of repainting
+   fixed layers behind every frame. Mobile keeps only the existing body palette. */
+#root { position: relative; min-height: 100dvh; }
+.playful-background {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 1200px);
+  pointer-events: none;
+  user-select: none;
+  contain: paint;
+  background:
+    radial-gradient(ellipse at 12% 12%, rgb(255 224 100 / .14), transparent 38%),
+    radial-gradient(ellipse at 94% 68%, rgb(67 226 237 / .12), transparent 40%),
+    radial-gradient(rgb(255 255 255 / .14) 1.5px, transparent 1.5px);
+  background-size: auto, auto, 28px 28px;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  .playful-background { display: none; }
+}
+/* Keyboard focus stays explicit, including non-button interactive form controls. */
+input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 3px;
 }

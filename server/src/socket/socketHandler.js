@@ -403,7 +403,9 @@ export function setupSocketHandlers(io) {
         }
 
         callback?.({ success: true, result });
-        broadcastRoomState(room);
+        // A repeat tap/late retry is acknowledged, but has changed no state.
+        // Avoid serializing and sending every private card/chat history again.
+        if (result.marked) broadcastRoomState(room);
       } catch (err) {
         callback?.({ success: false, error: err.message });
       }

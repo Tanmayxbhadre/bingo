@@ -1,7 +1,7 @@
 {
-  "name": "Bingo.io - Multiplayer 5x5 Bingo",
-  "short_name": "Bingo.io",
-  "description": "Live multiplayer 5x5 skribbl-style Bingo! Create custom rooms and play live with friends in browser or mobile.",
+  "name": "TryBingo - Play with friends",
+  "short_name": "TryBingo",
+  "description": "Free 5×5 browser Bingo. Create a room for friends or practise solo. Complete five lines to win.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

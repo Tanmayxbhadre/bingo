@@ -1,8 +1,10 @@
 import React, { useState, useId, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Dices, SmilePlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dices, SmilePlus, Check } from 'lucide-react';
 import { AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
 import { CharacterAvatar } from './CharacterAvatar.jsx';
 import { sounds } from '../services/soundEffects.js';
+
+import './profile-customizer.css';
 
 const COLOR_NAMES = ['Green', 'Blue', 'Orange-red', 'Yellow', 'Purple', 'Pink', 'Cyan', 'Violet', 'Orange', 'Sky blue'];
 
@@ -31,7 +33,7 @@ export function SkribblAvatarCustomizer({
   };
 
   return (
-    <div className="flex flex-col items-center select-none w-full max-w-sm mx-auto">
+    <div className="avatar-customizer flex flex-col items-center select-none w-full max-w-sm mx-auto">
       {/* 3D Character Hero Stage with Chunky Tactile Arrows */}
       <div className="flex items-center justify-center space-x-3 sm:space-x-4 w-full">
         {/* Left Arrow Button */}
@@ -102,13 +104,13 @@ export function SkribblAvatarCustomizer({
           className="min-h-11 text-xs font-black text-[#0369a1] hover:text-white bg-white hover:bg-[#0284c7] border-2 border-[#0b2c4d] px-3 py-1 rounded-full shadow-[0_2px_0_#072847] transition-all flex items-center space-x-1 cursor-pointer active:translate-y-0.5"
         >
           <SmilePlus className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>{showGrid ? 'Close' : 'Browse All (16)'}</span>
+          <span>{showGrid ? 'Close' : `Browse all (${AVATARS.length})`}</span>
         </button>
       </div>
 
       {/* All 16 Characters Grid Selector */}
       {showGrid && (
-        <div id={gridId} role="group" aria-label="Choose your character" className="mt-3 bg-white border-4 border-[#0b2c4d] rounded-3xl p-3 grid grid-cols-4 gap-2 animate-pop w-full shadow-[0_10px_0_#072847] z-20">
+        <div id={gridId} role="group" aria-label="Choose your character" className="avatar-customizer__grid mt-3 bg-white border-4 border-[#0b2c4d] rounded-3xl p-3 grid grid-cols-4 gap-2 animate-pop w-full shadow-[0_10px_0_#072847] z-20">
           {AVATARS.map((av, idx) => {
             const isSelected = avatarIndex === idx;
             return (
@@ -142,9 +144,9 @@ export function SkribblAvatarCustomizer({
 
       {/* 3D Glossy Jelly Color Beads Palette */}
       <div className="mt-3.5 w-full flex items-center justify-center">
-        <div className="inline-flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 p-2 bg-slate-100/90 rounded-2xl border-2 border-slate-300/80 shadow-inner max-w-xs">
+        <div role="group" aria-label="Character color" className="avatar-customizer__colors">
           {SKRIBBL_COLORS.map((color, index) => {
-            const isSelected = avatarColor.toLowerCase() === color.toLowerCase();
+            const isSelected = (avatarColor || SKRIBBL_COLORS[0]).toLowerCase() === color.toLowerCase();
             return (
               <button
                 key={color}
@@ -153,12 +155,14 @@ export function SkribblAvatarCustomizer({
                   sounds.playPop();
                   onChangeColor(color);
                 }}
-                className={`w-11 h-11 jelly-gem ${isSelected ? 'active' : ''}`}
-                style={{ backgroundColor: color, transform: isSelected ? 'scale(1.04)' : undefined }}
+                className={`avatar-customizer__color ${isSelected ? 'is-selected' : ''}`}
+                style={{ backgroundColor: color }}
                 title={`Pick ${COLOR_NAMES[index] || color}`}
                 aria-label={`Select ${COLOR_NAMES[index] || color} color`}
                 aria-pressed={isSelected}
-              />
+              >
+                {isSelected && <Check size={20} strokeWidth={3} aria-hidden="true" />}
+              </button>
             );
           })}
         </div>

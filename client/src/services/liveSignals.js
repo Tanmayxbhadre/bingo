@@ -36,3 +36,22 @@ export function reconcileRoomSnapshot(previous, incoming) {
   }
   return changed ? next : previous;
 }
+
+// Only the request that owns a pending slot may release it. An old ACK can
+// arrive after reconnect and must not unlock a newer call.
+export function createPendingRequest() {
+  let current = null;
+  return {
+    begin() {
+      if (current) return null;
+      const token = {};
+      current = token;
+      return () => {
+        if (current !== token) return false;
+        current = null;
+        return true;
+      };
+    },
+    cancel() { current = null; },
+  };
+}

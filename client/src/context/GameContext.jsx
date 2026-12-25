@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef, useCallb
 import { io } from 'socket.io-client';
 import { SOCKET_EVENTS, AVATARS, SKRIBBL_COLORS, ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { local, session } from '../services/storage.js';
-import { createSignal, reconcileRoomSnapshot } from '../services/liveSignals.js';
+import { createSignal, reconcileRoomSnapshot, createPendingRequest } from '../services/liveSignals.js';
 import { sounds } from '../services/soundEffects.js';
 
 const GameContext = createContext(null);
@@ -89,7 +89,8 @@ export function GameProvider({ children }) {
   const socketRef = useRef(null);
   const currentRoomCodeRef = useRef(null);
   const recordedMatchRef = useRef(session.getItem('bingo_last_round'));
-  const callingRef = useRef(false);
+  const callingRef = useRef(null);
+  if (!callingRef.current) callingRef.current = createPendingRequest();
   const roomRequestRef = useRef(0);
   const roomSnapshotRef = useRef(null);
   const statsRef = useRef(stats);
@@ -209,12 +210,13 @@ export function GameProvider({ children }) {
     });
 
     socket.on('disconnect', () => {
-      callingRef.current = false;
+      callingRef.current.cancel();
       setConnected(false);
     });
 
     // ROOM_UPDATED delivers the authoritative personal state; do not rejoin on every start.
     socket.on(SOCKET_EVENTS.ERROR, message => {
+      callingRef.current.cancel();
       // A superseded tab must not automatically reclaim the new socket.
       try { session.removeItem('bingo_resume'); } catch {}
       currentRoomCodeRef.current = null;
@@ -263,6 +265,7 @@ export function GameProvider({ children }) {
     });
 
     return () => {
+      callingRef.current.cancel();
       roomRequestRef.current += 1;
       for (const timer of reactionTimers) clearTimeout(timer);
       socket.removeAllListeners();
@@ -421,7 +424,7 @@ export function GameProvider({ children }) {
 
   const leaveRoom = () => {
     roomRequestRef.current += 1;
-    callingRef.current = false;
+    callingRef.current.cancel();
     currentRoomCodeRef.current = null;
     try { session.removeItem('bingo_resume'); } catch {}
     if (socketRef.current?.connected) {
@@ -448,10 +451,11 @@ export function GameProvider({ children }) {
 
   // Do not stamp local cards until the authoritative server accepts the move.
   const callNumber = useCallback((number) => new Promise((resolve, reject) => {
-    if (callingRef.current) return reject(new Error('A call is already being confirmed.'));
-    callingRef.current = true;
+    const finish = callingRef.current.begin();
+    if (!finish) return reject(new Error('A call is already being confirmed.'));
+    const requestId = roomRequestRef.current;
     emitAcknowledged(socketRef.current, SOCKET_EVENTS.CALL_NUMBER, { number }, (res) => {
-      callingRef.current = false;
+      if (!finish() || requestId !== roomRequestRef.current) return reject(new Error('Call cancelled after leaving or reconnecting.'));
       if (res?.success) { setError(null); resolve(res); }
       else { setError(res?.error || 'Could not call number'); reject(new Error(res?.error)); }
     });

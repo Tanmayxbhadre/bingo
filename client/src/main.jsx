@@ -3,7 +3,6 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 import { poki } from './services/pokiService.js';
-import { session } from './services/storage.js';
 
 // Keep rendering independent of a slow/blocked ad CDN. Handle either ordering
 // of the async SDK and this module without losing the existing integration.
@@ -23,16 +22,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta
   else window.addEventListener('load', afterLoad, {once:true});
 }
 
-// A release can retire lazy chunks while an old tab remains open. Recover
-// once online, rather than leaving a blank route or repeatedly reloading.
-window.addEventListener('vite:preloadError', event => {
-  if (!navigator.onLine) return;
-  const last = Number(session.getItem('bingo_chunk_retry') || 0);
-  if (Date.now() - last < 60000) return;
-  event.preventDefault();
-  session.setItem('bingo_chunk_retry', String(Date.now()));
-  window.location.reload();
-});
+// Failed lazy imports reach the app error boundary. Recovery is explicit:
+// automatic reloads can loop when storage is unavailable or a deploy is stale,
+// and can interrupt a room that has not reconnected yet.
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

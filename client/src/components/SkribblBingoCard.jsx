@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback, memo } from 'react';
-import { Sparkles, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
+import './SkribblBingoCard.css';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { sounds } from '../services/soundEffects.js';
 
@@ -60,9 +61,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
   if (!visible) return null;
   if (!card || card.length !== 25) {
     return (
-      <div className="flex items-center justify-center h-80 sm:h-96 bg-white rounded-[32px] border-4 border-[#0b2c4d] text-slate-500 font-black shadow-[0_10px_0_#072847] p-6 text-center animate-pulse">
+      <div className="flex items-center justify-center h-80 sm:h-96 bg-white rounded-[32px] border-4 border-[#0b2c4d] text-slate-500 font-black shadow-[0_10px_0_#072847] p-6 text-center" role="status">
         <div className="space-y-2">
-          <div className="text-4xl animate-bounce">🎲</div>
+          <div className="text-4xl" aria-hidden="true">🎲</div>
           <div className="text-lg text-[#072847]">{isSpectator ? 'Spectating this round' : 'Generating your Bingo Card...'}</div>
         </div>
       </div>
@@ -81,10 +82,12 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
   const hasCurrentCalledToMark = !isGameOver && currentCalledNumber && !card.find((c) => c.number === currentCalledNumber)?.marked;
 
   return (
-    <div className="flex flex-col items-center w-full max-w-lg mx-auto select-none">
+    <div className="bingo-board-shell flex flex-col items-center w-full max-w-lg mx-auto select-none">
       {/* Screen-reader live announcement region for accessibility */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {isGameOver
+        {!connected
+          ? 'Reconnecting. Board controls are temporarily unavailable.'
+          : isGameOver
           ? 'Game over!'
           : isMyTurn
           ? "It's your turn to call a number from 1 to 25."
@@ -94,7 +97,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
       </div>
 
       {/* 5x5 Drawing Canvas Card */}
-      <div className="relative w-full bg-gradient-to-b from-white via-white to-sky-50/70 rounded-3xl sm:rounded-[36px] border-3 sm:border-4 border-[#0b2c4d] shadow-[0_8px_0_#072847,0_16px_32px_rgba(7,43,77,0.25)] p-1 sm:p-4 touch-manipulation">
+      <div className="bingo-board-frame relative w-full bg-gradient-to-b from-white via-white to-sky-50/70 rounded-3xl sm:rounded-[36px] border-3 sm:border-4 border-[#0b2c4d] shadow-[0_8px_0_#072847,0_16px_32px_rgba(7,43,77,0.25)] p-1 sm:p-4 touch-manipulation">
         {/* Bold, Clean Red Strikethrough Guide Lines */}
         <svg aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none z-10 p-1 sm:p-4">
           {completedLines.map((lineId) => {
@@ -109,9 +112,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
                   x2="95%"
                   y2={y}
                   stroke="#ef4444"
-                  strokeWidth="6"
+                  strokeWidth="3"
                   strokeLinecap="round"
-                  strokeOpacity="0.9"
+                  strokeOpacity="0.35"
                   className="filter drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]"
                 />
               );
@@ -127,9 +130,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
                   x2={x}
                   y2="95%"
                   stroke="#ef4444"
-                  strokeWidth="6"
+                  strokeWidth="3"
                   strokeLinecap="round"
-                  strokeOpacity="0.9"
+                  strokeOpacity="0.35"
                   className="filter drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]"
                 />
               );
@@ -143,9 +146,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
                   x2="93%"
                   y2="93%"
                   stroke="#ef4444"
-                  strokeWidth="6"
+                  strokeWidth="3"
                   strokeLinecap="round"
-                  strokeOpacity="0.9"
+                  strokeOpacity="0.35"
                   className="filter drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]"
                 />
               );
@@ -159,9 +162,9 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
                   x2="7%"
                   y2="93%"
                   stroke="#ef4444"
-                  strokeWidth="6"
+                  strokeWidth="3"
                   strokeLinecap="round"
-                  strokeOpacity="0.9"
+                  strokeOpacity="0.35"
                   className="filter drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]"
                 />
               );
@@ -176,30 +179,13 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
             const isWinningCell = winningSet.has(cell.index);
             const isLatestCalled = !isGameOver && !isMarked && cell.number === currentCalledNumber;
             const isMissedCalled = !isGameOver && !isMarked && !isLatestCalled && calledSet.has(cell.number);
-            const canCallThis = !isGameOver && isMyTurn && !isMarked && !calledSet.has(cell.number);
+            const canCallThis = canPlay && !isGameOver && isMyTurn && !pendingCall.current && !isMarked && !calledSet.has(cell.number);
             const waiting = pending.includes(cell.number) && !isMarked;
             const isClickable = canPlay && !isGameOver && !isMarked && !waiting && (isLatestCalled || isMissedCalled || canCallThis);
 
-            let cellClass = 'bg-gradient-to-b from-white to-slate-50 text-[#072847] border-2 sm:border-3 border-[#0b2c4d] shadow-[0_3px_0_#072847]';
-
-            if (isWinningCell) {
-              // Glowing celebratory golden winning cell
-              cellClass = 'bg-gradient-to-b from-[#fef08a] via-[#fde047] to-[#eab308] text-amber-950 font-black border-3 sm:border-4 border-[#854d0e] shadow-[0_3.5px_0_#713f12] ring-2 ring-yellow-300 scale-[1.03] z-10 animate-pop';
-            } else if (isMarked) {
-              // Marked cell (stamped ink token effect)
-              cellClass = 'bg-gradient-to-b from-slate-100 via-slate-150 to-slate-200 text-slate-400 border-2 border-slate-300 shadow-[inset_0_2px_4px_rgba(0,0,0,0.12),0_1px_0_#cbd5e1]';
-            } else if (isLatestCalled) {
-              // Number was just called! Vibrant alert to click and mark
-              cellClass = 'bg-gradient-to-b from-rose-100 via-amber-100 to-rose-200 text-[#072847] font-black border-3 sm:border-4 border-rose-500 shadow-[0_4px_0_#9f1239] ring-4 ring-rose-400/90 cursor-pointer scale-[1.04] z-20 animate-pulse';
-            } else if (isMissedCalled) {
-              // Previously called number (quiet, clickable to mark)
-              cellClass = 'bg-gradient-to-b from-amber-50 to-amber-100 text-amber-950 font-black border-2 sm:border-3 border-amber-400 shadow-[0_2.5px_0_#b45309] hover:bg-amber-100 cursor-pointer';
-            } else if (canCallThis) {
-              // It's your turn to call
-              cellClass = 'bg-gradient-to-b from-white to-slate-50 hover:bg-emerald-50 text-[#072847] font-black border-2 sm:border-3 border-[#0b2c4d] hover:border-emerald-600 shadow-[0_3px_0_#072847] hover:shadow-[0_3px_0_#14532d] cursor-pointer hover:-translate-y-0.5 transition-all';
-            }
-
-            const ariaCellLabel = `Number ${cell.number}${isWinningCell ? ', winning line cell' : isMarked ? ', marked' : (isLatestCalled || isMissedCalled) ? ', called number, tap to mark' : canCallThis ? ', tap to call' : ''}`;
+            const stateClass = waiting ? 'bingo-cell--pending' : isWinningCell ? 'bingo-cell--winning' : isMarked ? 'bingo-cell--marked' : isLatestCalled ? 'bingo-cell--latest' : isMissedCalled ? 'bingo-cell--missed' : canCallThis ? 'bingo-cell--ready' : 'bingo-cell--waiting';
+            const actionLabel = waiting ? ', sending' : isMarked ? ', marked' : !connected ? ', reconnecting' : isGameOver ? ', game over' : (isLatestCalled || isMissedCalled) && canPlay ? ', called number, tap to mark' : canCallThis ? ', tap to call' : ', waiting for your turn';
+            const ariaCellLabel = `Number ${cell.number}${actionLabel}${isWinningCell ? ', winning line cell' : ''}`;
 
             return (
               <button
@@ -211,45 +197,13 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
                 aria-disabled={!isClickable}
                 onClick={() => handleCellClick(cell)}
                 disabled={!isClickable}
-                className={`bingo-cell ${waiting ? 'bingo-cell--pending' : isWinningCell ? 'bingo-cell--winning' : isMarked ? 'bingo-cell--marked' : isLatestCalled ? 'bingo-cell--latest' : isMissedCalled ? 'bingo-cell--missed' : canCallThis ? 'bingo-cell--ready' : ''} relative aspect-square rounded-xl sm:rounded-2xl flex flex-col items-center justify-center select-none transition-all duration-150 active:translate-y-0.5 active:shadow-[0_1px_0_#072847] touch-manipulation ${cellClass}`}
+                className={`bingo-cell ${stateClass} bingo-board-cell relative aspect-square flex items-center justify-center select-none touch-manipulation`}
               >
                 {waiting && <span aria-hidden="true" className="bingo-pending-indicator">…</span>}
-                {/* Number (clearly visible) */}
-                <span className={`text-xl sm:text-3xl md:text-4xl font-black ${isMarked && !isWinningCell ? 'text-slate-600 line-through' : ''}`}>
-                  {cell.number}
-                </span>
-
-                {/* Stamped Ink Seal Dauber Stamp */}
-                {isMarked && !isWinningCell && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-full border-2 border-red-500/80 bg-red-500/15 flex items-center justify-center transform -rotate-12 shadow-inner">
-                      <span className="text-2xl sm:text-3xl font-black text-red-600 drop-shadow-sm select-none">
-                        ✕
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Winning Cell Star Indicator */}
-                {isWinningCell && (
-                  <span className="absolute top-1 right-1 text-xs sm:text-sm select-none filter drop-shadow animate-bounce">
-                    ⭐
-                  </span>
-                )}
-
-                {/* Pulsing "TAP!" badge for latest called number */}
-                {isLatestCalled && (
-                  <span className="absolute -top-2.5 -right-1 bg-gradient-to-r from-rose-500 to-red-600 text-white font-black text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full uppercase tracking-tight shadow-md border border-white animate-bounce flex items-center space-x-0.5">
-                    <span>👆</span>
-                    <span>TAP!</span>
-                  </span>
-                )}
-
-                {/* Quiet tag for missed earlier numbers */}
-                {isMissedCalled && (
-                  <span className="absolute -top-1.5 -right-1 bg-amber-400 text-amber-950 font-black text-[8px] sm:text-[9px] px-1 py-0.2 rounded uppercase border border-amber-600 shadow-sm">
-                    Mark
-                  </span>
+                <span className="bingo-board-number">{cell.number}</span>
+                {isMarked && <Check aria-hidden="true" className="bingo-board-check" strokeWidth={3} />}
+                {!isMarked && (isLatestCalled || isMissedCalled) && !waiting && (
+                  <span aria-hidden="true" className="bingo-board-mark-label">Mark</span>
                 )}
               </button>
             );
@@ -265,7 +219,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
             const target = card.find(c => c.number === currentCalledNumber);
             if (target) handleCellClick(target);
           }}
-          className="mt-2.5 inline-flex items-center space-x-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-[0_3px_0_#9f1239] active:translate-y-0.5 transition-all cursor-pointer animate-pulse"
+          className="bingo-board-stamp mt-2.5 inline-flex items-center space-x-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-[0_3px_0_#9f1239] active:translate-y-0.5 transition-all cursor-pointer animate-pulse"
         >
           <span>👉</span>
           <span>Tap to Stamp <span className="underline font-black text-yellow-200">[{currentCalledNumber}]</span> on your card!</span>
@@ -273,7 +227,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
       )}
 
       {/* B-I-N-G-O 3D Chunky Toy Blocks */}
-      <div className="flex items-center justify-center space-x-2 sm:space-x-3 mt-3">
+      <div className="bingo-board-progress flex items-center justify-center space-x-2 sm:space-x-3 mt-3" aria-hidden="true">
         {bingoLetters.map((item, idx) => {
           const isComplete = completedCount > idx;
           return (
@@ -304,13 +258,13 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
       </div>
 
       {/* Lines Completed Tracker Pill */}
-      <div className="text-[11px] sm:text-xs font-black text-[#072847] mt-2 tracking-wide uppercase flex items-center justify-center space-x-1.5 bg-white/95 px-4 py-1.5 rounded-full border-2 border-[#0b2c4d] shadow-[0_2px_0_#072847]">
+      <div role="status" aria-live="polite" className="bingo-board-count text-[11px] sm:text-xs font-black text-[#072847] mt-2 tracking-wide uppercase flex items-center justify-center space-x-1.5 bg-white/95 px-4 py-1.5 rounded-full border-2 border-[#0b2c4d] shadow-[0_2px_0_#072847]">
         <span>🏆</span>
         <span>
           {completedCount} of 5 Lines Completed
-          {completedCount >= 4 ? ' 🔥 MATCH POINT!' : ''}
+          {completedCount === 4 ? ' · One more to win' : ''}
         </span>
-        {completedCount === 5 ? <span>🎉 BINGO!</span> : <span>🎯</span>}
+        {completedCount >= 5 ? <span>🎉 BINGO!</span> : null}
       </div>
     </div>
   );

@@ -1,9 +1,19 @@
 // Keep mutable HTML fresh on every navigation. Only versioned static assets
 // use cache-first; a new release must not strand returning players on old JS.
-const CACHE_NAME = 'bingo-io-v1.6';
+const CACHE_NAME = 'bingo-io-v1.7';
 const SHELL = '/index.html';
 const ICONS = ['/manifest.json','/icon-192.svg','/icon-512.svg'];
 const isHashedAsset = url => url.pathname.startsWith('/assets/');
+const offlineResponse = () => new Response('Bingo needs an internet connection. Reconnect and reload.', {
+  status:503, headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}
+});
+async function cachedShell() {
+  // Never pull HTML from another app or a retired release's cache.
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    return (await cache.match(SHELL)) || offlineResponse();
+  } catch { return offlineResponse(); }
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -33,9 +43,12 @@ self.addEventListener('fetch', event => {
     event.respondWith((async()=>{
       try {
         // Mutable HTML is never served from cache while online.
-        return await fetch(request,{cache:'no-cache'});
+        const response = await fetch(request,{cache:'no-cache'});
+        // A temporary hosting outage should still show the reconnectable app,
+        // not strand installed users on a blank browser error page.
+        return response.status >= 500 ? cachedShell() : response;
       } catch {
-        return (await caches.match(SHELL)) || new Response('Bingo needs an internet connection. Reconnect and reload.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+        return cachedShell();
       }
     })());
     return;
@@ -49,7 +62,10 @@ self.addEventListener('fetch', event => {
     }
     try {
       const res=await fetch(request);
-      if(cache && res.ok && res.type==='basic') {
+      // Some SPA hosts answer a retired chunk URL with index.html and HTTP200.
+      // Do not permanently cache that HTML as a script or stylesheet.
+      const isHtml = res.headers?.get('content-type')?.includes('text/html');
+      if(cache && res.ok && res.type==='basic' && !isHtml) {
         const write = cache.put(request,res.clone()).catch(() => {});
         // Respond immediately; a slow storage write must not delay game chunks.
         try { event.waitUntil?.(write); } catch {}

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Play, PlusCircle, ArrowRight, Globe, HelpCircle, Sparkles, Volume2, VolumeX, Share2, Bot } from 'lucide-react';
+import { ArrowRight, Globe, HelpCircle, Users, Volume2, VolumeX, Share2, Bot } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { CharacterAvatar } from '../components/CharacterAvatar.jsx';
 import { SkribblLogo } from '../components/SkribblLogo.jsx';
@@ -9,6 +9,7 @@ import { PlayerStatsCard } from '../components/PlayerStatsCard.jsx';
 import { AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
 import { useDialog } from '../components/useDialog.js';
 import { sounds } from '../services/soundEffects.js';
+import './HomePage.css';
 
 export function HomePage() {
   const {
@@ -41,6 +42,23 @@ export function HomePage() {
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showCustomization, setShowCustomization] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
+  const [pendingAction, setPendingAction] = useState(null);
+  const [requestError, setRequestError] = useState('');
+  const requestInFlight = useRef(false);
+
+  const beginAction = (action) => {
+    if (requestInFlight.current || !connected) return false;
+    requestInFlight.current = true;
+    setPendingAction(action);
+    setRequestError('');
+    clearError();
+    return true;
+  };
+  const finishAction = () => {
+    requestInFlight.current = false;
+    setPendingAction(null);
+    setIsLoading(false);
+  };
 
   const navigate = useNavigate();
   useDialog(showCreateModal, () => setShowCreateModal(false), 'create-room-dialog');
@@ -54,7 +72,7 @@ export function HomePage() {
   // Global keyboard shortcuts (M to mute)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable], [role="dialog"]')) return;
       if (e.key === 'm' || e.key === 'M') {
         toggleSound();
       }
@@ -94,6 +112,7 @@ export function HomePage() {
   // Quick Play button (like skribbl.io green Play button)
   // Either joins first available public room or creates one!
   const handleQuickPlay = async () => {
+    if (!beginAction('public')) return;
     try {
       // Start loading the game route while the room request travels to the server.
       import('./RoomPage.jsx').catch(() => {});
@@ -124,12 +143,14 @@ export function HomePage() {
         navigate(`/room/${res.roomCode}`);
       }
     } catch (err) {
+      setRequestError(err?.message || 'Could not connect to the room. Please try again.');
     } finally {
-      setIsLoading(false);
+      finishAction();
     }
   };
 
   const handlePlayVsBot = async () => {
+    if (!beginAction('solo')) return;
     try {
       // Start loading the game route while the room request travels to the server.
       import('./RoomPage.jsx').catch(() => {});
@@ -142,14 +163,15 @@ export function HomePage() {
         navigate(`/room/${res.roomCode}`);
       }
     } catch (err) {
-      console.error('Play vs bot error:', err);
+      setRequestError(err?.message || 'Could not start practice. Please try again.');
     } finally {
-      setIsLoading(false);
+      finishAction();
     }
   };
 
   const handleCreateSubmit = async (e) => {
     e?.preventDefault();
+    if (!beginAction('create')) return;
     try {
       // Start loading the game route while the room request travels to the server.
       import('./RoomPage.jsx').catch(() => {});
@@ -168,14 +190,15 @@ export function HomePage() {
         navigate(`/room/${res.roomCode}`);
       }
     } catch (err) {
+      setRequestError(err?.message || 'Could not connect to the room. Please try again.');
     } finally {
-      setIsLoading(false);
+      finishAction();
     }
   };
 
   const handleJoinSubmit = async (codeToJoin) => {
     const code = (codeToJoin || joinCode).trim().toUpperCase();
-    if (!code) return;
+    if (!/^[A-Z0-9]{6}$/.test(code) || !beginAction('join')) return;
 
     try {
       // Start loading the game route while the room request travels to the server.
@@ -189,211 +212,78 @@ export function HomePage() {
         navigate(`/room/${res.roomCode}`);
       }
     } catch (err) {
+      setRequestError(err?.message || 'Could not connect to the room. Please try again.');
     } finally {
-      setIsLoading(false);
+      finishAction();
     }
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-3 sm:p-5 text-slate-800 select-none relative z-10">
-      {/* Top Floating Controls Bar */}
-      <header className="self-end sm:fixed sm:top-4 sm:right-5 z-40 flex items-center space-x-2 mb-2 sm:mb-0">
-        {/* Rules Guide Button */}
-        <button
-          type="button"
-          onClick={() => {
-            sounds.playPop();
-            setShowRulesModal(true);
-          }}
-          className="bg-white/90 hover:bg-white text-[#072847] min-h-11 min-w-11 p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer"
-          aria-label="How to Play" title="How to Play / Rules"
-        >
-          <HelpCircle className="w-4 h-4 text-[#0369a1] stroke-[2.5]" />
-          <span className="hidden sm:inline">How to Play</span>
-        </button>
-
-        {/* Mute Audio Toggle Button */}
-        <button
-          type="button"
-          onClick={toggleSound}
-          className={`min-h-11 min-w-11 p-2 sm:px-3 sm:py-2 rounded-2xl border-2 sm:border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847] flex items-center space-x-1.5 font-black text-xs transition-all active:translate-y-0.5 cursor-pointer ${
-            isMuted
-              ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-              : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-          }`}
-          aria-label={isMuted ? 'Unmute sound' : 'Mute sound'} title={isMuted ? 'Unmute Sound FX (M)' : 'Mute Sound FX (M)'}
-        >
-          {isMuted ? <VolumeX className="w-4 h-4 stroke-[2.5]" /> : <Volume2 className="w-4 h-4 text-emerald-700 stroke-[2.5]" />}
-          <span className="hidden sm:inline">{isMuted ? 'Muted' : 'Sound ON'}</span>
-        </button>
+    <div className="home-page relative z-10 text-slate-800">
+      <header className="home-toolbar" aria-label="Game controls">
+        <span className="home-brand-name">trybingo.me</span>
+        <div className="home-toolbar-actions">
+          <button type="button" onClick={() => setShowRulesModal(true)} className="home-tool" aria-label="How to Play">
+            <HelpCircle size={18} aria-hidden="true" /><span>How to play</span>
+          </button>
+          <button type="button" onClick={toggleSound} className="home-tool home-sound" aria-label={isMuted ? 'Unmute sound' : 'Mute sound'} aria-pressed={!isMuted} title={isMuted ? 'Unmute sound (M)' : 'Mute sound (M)'}>
+            {isMuted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+            <span className="home-sound-label">{isMuted ? 'Muted' : 'Sound on'}</span>
+          </button>
+        </div>
       </header>
 
-      <main className="max-w-md mx-auto w-full my-auto flex flex-col items-center pt-2 sm:pt-4" aria-labelledby="home-title">
-        <h1 id="home-title" className="sr-only">Bingo.io — play multiplayer Bingo with friends</h1>
-        {/* 3D Bingo Logo & Live Matchmaking Ribbon */}
-        <div className="text-center mb-3 sm:mb-4 flex flex-col items-center">
-          <SkribblLogo size="large" />
+      <main className="home-main" aria-labelledby="home-title">
+        <section className="home-intro">
+          <div className="home-logo"><SkribblLogo size="large" /></div>
+          <h1 id="home-title">A little competition.<br /><span>A lot of fun.</span></h1>
+          <p className="home-tagline">A 5×5 Bingo game for your next game night.<br className="home-desktop-break" /> Bring friends, or warm up solo.</p>
+          <p className="home-free-note">Free to play · No download needed</p>
+          <ol className="home-steps" aria-label="Bingo in three steps">
+            <li><span aria-hidden="true">1</span><div><strong>Call a number</strong><small>Take turns choosing from 1–25.</small></div></li>
+            <li><span aria-hidden="true">2</span><div><strong>Stamp your card</strong><small>Tap a called number to mark it.</small></div></li>
+            <li><span aria-hidden="true">3</span><div><strong>Complete five lines</strong><small>Rows, columns and diagonals count.</small></div></li>
+          </ol>
+        </section>
 
-          {/* Glowing Live Party Ribbon */}
-          <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-yellow-950 font-black text-xs sm:text-sm px-4 py-1.5 rounded-full border-3 border-[#0b2c4d] shadow-[0_4px_0_#072847,0_10px_20px_rgba(245,158,11,0.3)] mt-2 transform hover:scale-105 transition-transform">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-emerald-700 animate-ping inline-block" />
-            <span>FAST 5×5 MULTIPLAYER RACER</span>
-            <Sparkles className="w-3.5 h-3.5 text-amber-800" />
-          </div>
-        </div>
-
-        {/* Global Error Banner */}
-        {error && (
-          <div className="mb-3 w-full bg-[#e74c3c] text-white p-3 rounded-2xl border-3 border-[#962d22] font-black text-xs text-center shadow-lg animate-pop">
-            <span>{error}</span>
-            <button onClick={clearError} className="underline ml-2.5 hover:text-yellow-200">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {/* Server Cold-Start Awakening Banner */}
-        {!connected && (
-          <div className="mb-3 w-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 p-2.5 rounded-2xl border-3 border-amber-600 font-black text-xs text-center shadow-md animate-pulse flex items-center justify-center space-x-2">
-            <span>⚡ Waking up game server... (first load may take ~30s)</span>
-          </div>
-        )}
-
-        {/* Central Arcade Game Cabinet Card */}
-        <div className="w-full bg-gradient-to-b from-white via-white to-sky-50/60 rounded-[32px] sm:rounded-[36px] border-4 border-[#0b2c4d] shadow-[0_12px_0_#072847,0_24px_45px_rgba(7,43,77,0.35)] p-3.5 sm:p-6 space-y-3 sm:space-y-3.5 relative overflow-hidden">
-          {/* Subtle Top Gloss Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-300 via-yellow-300 to-emerald-300" />
-
-          {/* Compact optional avatar controls on phones; the desktop stage remains visible. */}
-          <button type="button" aria-expanded={showCustomization} aria-controls="home-character-customization" onClick={() => setShowCustomization(v => !v)} className="sm:hidden w-full flex items-center gap-3 rounded-xl py-2 px-3 border border-slate-200 bg-slate-50 text-left min-h-12">
-            <CharacterAvatar id={AVATARS[currentAvatarIdx]?.id || 'cool'} color={currentColor} size={38} />
-            <span className="flex-1 min-w-0"><span className="block font-bold text-[#072847] text-sm">Your character</span><span className="block text-xs text-slate-500 truncate">{AVATARS[currentAvatarIdx]?.label || 'Cool Shades'}</span></span>
-            <span className="text-xs font-bold text-[#0369a1]">{showCustomization ? 'Done' : 'Customize'}</span>
-          </button>
-          <div id="home-character-customization" className={showCustomization ? 'block' : 'hidden sm:block'}>
-            <SkribblAvatarCustomizer
-              avatarIndex={currentAvatarIdx}
-              avatarColor={currentColor}
-              onChangeAvatar={handleAvatarChange}
-              onChangeColor={handleColorChange}
-              onRandomize={handleRandomize}
-            />
-          </div>
-
-          {/* Gamer Tag Input Box */}
-          <div className="relative">
-            <label htmlFor="player-nickname" className="block text-xs font-bold text-slate-600 mb-1.5 pl-1">Your nickname</label>
-            <input
-              id="player-nickname"
-              type="text"
-              value={inputName}
-              onChange={handleNameChange}
-              onBlur={handleNameBlur}
-              maxLength={16}
-              aria-label="Your nickname" autoComplete="nickname" placeholder="Enter your nickname"
-              className="w-full bg-white border-3 sm:border-4 border-[#0b2c4d] text-[#0b2c4d] placeholder-slate-400 font-black text-center text-lg sm:text-xl rounded-2xl py-2.5 shadow-[inset_0_3px_6px_rgba(0,0,0,0.06),0_3px_0_rgba(11,44,77,0.12)] focus:outline-none focus:ring-4 focus:ring-yellow-400/70 focus:border-[#0084ff] transition-all tracking-wide"
-            />
-          </div>
-
-          {/* Massive 3D Live Play Button (The Juice) */}
-          <button
-            type="button"
-            onClick={handleQuickPlay}
-            disabled={isLoading || !connected}
-            className="w-full btn-arcade-green arcade-shimmer py-3.5 sm:py-4 rounded-2xl sm:rounded-3xl text-xl sm:text-2xl font-black flex flex-col items-center justify-center tracking-wider cursor-pointer group active:scale-98"
-          >
-            <div className="flex items-center space-x-2">
-              <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-white group-hover:scale-110 transition-transform" />
-              <span>{isLoading ? 'ENTERING...' : 'PLAY LIVE NOW!'}</span>
+        <section className="home-play-panel" aria-label="Start playing">
+          <div className="home-panel-heading"><h2>Let’s play.</h2><span className={connected ? 'home-connection is-ready' : 'home-connection'}><i aria-hidden="true" />{connected ? 'Connected' : 'Connecting'}</span></div>
+          {(error || requestError) && <div role="alert" className="home-error"><p>{requestError || error}</p><button type="button" onClick={() => { clearError(); setRequestError(''); }}>Dismiss</button></div>}
+          {!connected && <p className="home-connection-note" role="status">Connecting to the game server. Your first visit may take a little longer.</p>}
+          <div className="home-profile-row">
+            <div className="home-name-field">
+              <label htmlFor="player-nickname">Your nickname</label>
+              <input id="player-nickname" type="text" value={inputName} onChange={handleNameChange} onBlur={handleNameBlur} maxLength={16} autoComplete="nickname" enterKeyHint="done" placeholder="e.g. Bingo champ" />
             </div>
-            <span className="text-[10px] sm:text-xs font-bold text-white/90 tracking-normal mt-0.5">
-              Join a public lobby • First to 5 lines wins
-            </span>
-          </button>
-
-          {/* Instant Solo Play vs AI Bot Button */}
-          <button
-            type="button"
-            onClick={handlePlayVsBot}
-            disabled={isLoading || !connected}
-            className="w-full btn-arcade-purple py-2.5 sm:py-3 rounded-2xl text-sm sm:text-base font-black flex items-center justify-center space-x-2 cursor-pointer active:scale-98"
-          >
-            <Bot className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-300" />
-            <span>{isLoading ? 'Starting AI...' : 'Play vs AI Bot (Solo Practice)'}</span>
-          </button>
-
-          {/* Action Row: Create Private Room & Browse Lobbies */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playPop();
-                setShowCreateModal(true);
-              }}
-              className="skribbl-btn-blue py-2.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center space-x-1.5 cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4 stroke-[2.5]" />
-              <span>+ Create Room</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playPop();
-                fetchPublicRooms();
-                setShowPublicModal(true);
-              }}
-              className="skribbl-btn-orange py-2.5 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center space-x-1.5 cursor-pointer"
-            >
-              <Globe className="w-4 h-4 stroke-[2.5]" />
-              <span>Lobbies ({publicRooms.length})</span>
+            <button type="button" className="home-character-button" aria-expanded={showCustomization} aria-controls="home-character-customization" aria-label={showCustomization ? 'Close character customization' : 'Customize your character'} onClick={() => setShowCustomization(v => !v)}>
+              <CharacterAvatar id={AVATARS[currentAvatarIdx]?.id || 'cool'} color={currentColor} size={38} />
+              <span>{showCustomization ? 'Done' : 'Edit'}</span>
             </button>
           </div>
+          {showCustomization && <div id="home-character-customization" className="home-customizer"><SkribblAvatarCustomizer avatarIndex={currentAvatarIdx} avatarColor={currentColor} onChangeAvatar={handleAvatarChange} onChangeColor={handleColorChange} onRandomize={handleRandomize} /></div>}
 
-          {/* Join by Room Code Box */}
-          <form onSubmit={(event) => { event.preventDefault(); if (joinCode.trim().length === 6 && !isLoading && connected) handleJoinSubmit(); }} className="pt-2.5 border-t-2 border-slate-200">
-            <label htmlFor="join-room-code" className="block text-xs font-bold text-slate-600 mb-1.5">Have an invite code?</label>
-            <div className="flex items-center space-x-2">
-              <input
-                type="text"
-                id="join-room-code" value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase())}
-                aria-label="Room code" autoCapitalize="characters" spellCheck={false} placeholder="ENTER CODE"
-                maxLength={6}
-                className="flex-1 min-w-0 bg-white border-3 border-[#0b2c4d] text-center font-mono font-black text-[#0b2c4d] placeholder-slate-400 rounded-xl py-2 uppercase text-sm sm:text-base focus:outline-none focus:ring-3 focus:ring-[#0084ff] shadow-inner"
-              />
-              <button
-                type="submit"
-                disabled={joinCode.trim().length !== 6 || isLoading || !connected}
-                className="skribbl-btn-green px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center space-x-1 disabled:opacity-50 cursor-pointer"
-              >
-                <span>Join</span>
-                <ArrowRight className="w-4 h-4 stroke-[3]" />
-              </button>
+          <button type="button" className="home-action home-action-primary" disabled={isLoading} onClick={() => { setIsPublic(false); setShowCreateModal(true); }}>
+            <Users size={24} aria-hidden="true" /><span><strong>Create a room</strong><small>Invite friends with your room code</small></span><ArrowRight size={21} aria-hidden="true" />
+          </button>
+          <button type="button" className="home-action home-action-solo" onClick={handlePlayVsBot} disabled={isLoading || !connected} aria-busy={pendingAction === 'solo'}>
+            <Bot size={24} aria-hidden="true" /><span><strong>{pendingAction === 'solo' ? 'Starting practice…' : 'Solo practice'}</strong><small>Play a round against BingoBot</small></span><ArrowRight size={21} aria-hidden="true" />
+          </button>
+
+          <form onSubmit={(event) => { event.preventDefault(); handleJoinSubmit(); }} className="home-join-form" aria-busy={pendingAction === 'join'}>
+            <label htmlFor="join-room-code">Got a room code?</label>
+            <div className="home-join-row">
+              <input type="text" id="join-room-code" value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} enterKeyHint="go" placeholder="ROOM CODE" maxLength={6} aria-describedby="room-code-hint" />
+              <button type="submit" disabled={joinCode.trim().length !== 6 || isLoading || !connected}>{pendingAction === 'join' ? 'Joining…' : 'Join'}<ArrowRight size={18} aria-hidden="true" /></button>
             </div>
+            <span id="room-code-hint" className="sr-only">Enter the six-character code shared by your friend.</span>
           </form>
-        </div>
-
-        {/* Player Stats & Win Streak Widget */}
-        <div className="w-full mt-3.5">
-          <PlayerStatsCard />
-        </div>
-
-        {/* 3 Value Pillars */}
-        <div className="grid grid-cols-3 gap-2 w-full mt-3 select-none">
-          <div className="bg-white/85 backdrop-blur-md rounded-2xl border-2 border-[#0b2c4d] p-2 text-center shadow-[0_3px_0_#072847]">
-            <span className="text-base block">⚡</span>
-            <span className="text-[10px] font-black text-[#072847] block leading-tight">Instant &amp; Free</span>
+          <div className="home-public-actions">
+            <button type="button" onClick={handleQuickPlay} disabled={isLoading || !connected} aria-busy={pendingAction === 'public'}><Globe size={17} aria-hidden="true" />{pendingAction === 'public' ? 'Finding a room…' : 'Quick public game'}</button>
+            <button type="button" onClick={() => { fetchPublicRooms(); setShowPublicModal(true); }} disabled={isLoading || !connected}>Browse rooms <span>({publicRooms.length})</span></button>
           </div>
-          <div className="bg-white/85 backdrop-blur-md rounded-2xl border-2 border-[#0b2c4d] p-2 text-center shadow-[0_3px_0_#072847]">
-            <span className="text-base block">🏆</span>
-            <span className="text-[10px] font-black text-[#072847] block leading-tight">Win Streaks</span>
-          </div>
-          <div className="bg-white/85 backdrop-blur-md rounded-2xl border-2 border-[#0b2c4d] p-2 text-center shadow-[0_3px_0_#072847]">
-            <span className="text-base block">📱</span>
-            <span className="text-[10px] font-black text-[#072847] block leading-tight">Mobile Ready</span>
-          </div>
-        </div>
+          <p className="home-public-hint">Public play joins a waiting room or opens one for others.</p>
+          <details className="home-stats"><summary>Your player stats</summary><PlayerStatsCard /></details>
+        </section>
 
         {/* Rules Guide Modal */}
         {showRulesModal && (
@@ -403,7 +293,7 @@ export function HomePage() {
                 <div className="inline-block bg-yellow-100 text-yellow-900 font-black text-xs uppercase px-3 py-1 rounded-full border border-yellow-300 mb-1">
                   📖 QUICK RULEBOOK
                 </div>
-                <h3 className="text-2xl font-black text-[#072847]">How to Play Bingo.io</h3>
+                <h3 className="text-2xl font-black text-[#072847]">How to play TryBingo</h3>
               </div>
 
               <div className="space-y-3 text-xs font-bold text-slate-700">
@@ -427,7 +317,7 @@ export function HomePage() {
                   <span className="text-2xl">🏆</span>
                   <div>
                     <span className="font-black text-emerald-950 block">3. Race to 5 Lines</span>
-                    Complete 5 full lines (horizontal, vertical, or diagonal). First player to hit 5 lines yells <span className="text-emerald-700 font-black">BINGO</span> and wins!
+                    Complete 5 full lines (horizontal, vertical, or diagonal). The first player to complete 5 lines wins. Your win is checked automatically.
                   </div>
                 </div>
               </div>
@@ -446,57 +336,28 @@ export function HomePage() {
           </div>
         )}
 
-        {/* Footer */}
-        <footer className="text-center text-xs text-white/90 mt-4 flex flex-col items-center space-y-2">
-          <div className="flex items-center space-x-3 text-[11px] font-bold">
-            <button
-              onClick={async () => {
-                sounds.playPop();
-                const shareData = {
-                  title: 'Bingo.io - Live Multiplayer Bingo',
-                  text: 'Play live 5x5 Bingo online with friends! No install required.',
-                  url: window.location.origin,
-                };
-                try {
-                  if (navigator.share) {
-                    await navigator.share(shareData);
-                  } else {
-                    await navigator.clipboard.writeText(window.location.origin);
-                    setShareNotice('Game link copied!');
-                  }
-                } catch (error) {
-                  if (error.name !== 'AbortError') setShareNotice(`Share this link: ${window.location.origin}`);
-                }
-              }}
-              className="bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full text-white flex items-center space-x-1 cursor-pointer transition-all border border-white/20"
-            >
-              <Share2 className="w-3 h-3" />
-              <span>Share Game</span>
-            </button>
-            <span className="text-white/40">•</span>
-            <span>📱 Works in browser & mobile</span>
-          </div>
-          {shareNotice && <p role="status" className="select-text break-all text-white">{shareNotice}</p>}
-          <span className="text-[10px] text-white/75">
-            Bingo.io v1.2 — Live 5x5 skribbl-style multiplayer Bingo
-          </span>
-          <div className="flex items-center space-x-2 text-[10px] text-white/85 pt-0.5">
-            <button onClick={() => navigate('/privacy')} className="hover:text-white hover:underline cursor-pointer">Privacy Policy</button>
-            <span>•</span>
-            <button onClick={() => navigate('/terms')} className="hover:text-white hover:underline cursor-pointer">Terms of Service</button>
-          </div>
-        </footer>
       </main>
+      <footer className="home-footer">
+        <button type="button" onClick={async () => {
+          const shareData = { title: 'TryBingo — Bingo with friends', text: 'Play 5×5 Bingo online with friends. No download needed.', url: window.location.origin };
+          try { if (navigator.share) await navigator.share(shareData); else { await navigator.clipboard.writeText(window.location.origin); setShareNotice('Game link copied!'); } }
+          catch (shareError) { if (shareError.name !== 'AbortError') setShareNotice(`Share this link: ${window.location.origin}`); }
+        }}><Share2 size={16} aria-hidden="true" />Share game</button>
+        <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+        {shareNotice && <p role="status" className="home-share-notice">{shareNotice}</p>}
+      </footer>
+
 
       {/* CREATE ROOM MODAL */}
       {showCreateModal && (
         <div id="create-room-dialog" role="dialog" aria-modal="true" aria-label="Create room" tabIndex={-1} className="game-dialog fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop">
           <div className="bg-gradient-to-b from-white via-white to-sky-50/50 border-4 border-[#0b2c4d] rounded-[32px] p-6 max-w-sm w-full text-[#072847] shadow-[0_12px_0_#072847,0_25px_40px_rgba(0,0,0,0.35)] space-y-4">
             <h2 className="text-2xl font-black text-center text-[#072847]">
-              Create Private Room
+              {isPublic ? 'Create public room' : 'Create private room'}
             </h2>
 
-            <form onSubmit={handleCreateSubmit} className="space-y-4">
+            <form onSubmit={handleCreateSubmit} className="space-y-4" aria-busy={pendingAction === 'create'}>
+              {(requestError || error) && <p role="alert" className="home-error">{requestError || error}</p>}
               <div>
                 <label className="block text-xs font-black uppercase text-slate-500 mb-1">
                   Turn Timer: <span className="text-[#0369a1] font-black">{turnDuration} seconds</span>
@@ -557,7 +418,7 @@ export function HomePage() {
                   disabled={isLoading || !connected}
                   className="flex-1 skribbl-btn-green py-3 rounded-xl text-sm font-black cursor-pointer shadow-md"
                 >
-                  Create
+                  {pendingAction === 'create' ? 'Creating…' : 'Create room'}
                 </button>
               </div>
             </form>
@@ -573,6 +434,7 @@ export function HomePage() {
               <span className="font-black text-xl text-[#072847]">Public Rooms</span>
               <button
                 onClick={fetchPublicRooms}
+                disabled={!connected || isLoading}
                 className="text-xs bg-white hover:bg-slate-100 border-2 border-slate-200 px-3 py-1 rounded-xl font-black text-[#0369a1] cursor-pointer shadow-sm"
               >
                 Refresh
@@ -582,7 +444,7 @@ export function HomePage() {
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
               {publicRooms.length === 0 ? (
                 <div className="text-center py-10 text-slate-600 text-xs italic font-semibold">
-                  No public rooms waiting. Create one now!
+                  No public rooms waiting yet. Start a public game, or invite friends to your own room.
                 </div>
               ) : (
                 publicRooms.map((room) => (
@@ -597,6 +459,7 @@ export function HomePage() {
                       </div>
                     </div>
                     <button
+                      disabled={isLoading || !connected}
                       onClick={() => {
                         setShowPublicModal(false);
                         handleJoinSubmit(room.code);

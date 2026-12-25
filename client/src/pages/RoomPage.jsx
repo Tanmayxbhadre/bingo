@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Play, Copy, Check, Share2, Crown, Home, Palette, Pencil, Bot } from 'lucide-react';
+import { Play, Copy, Check, Share2, Crown, Home, Palette, Pencil, Bot, ArrowLeft } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { SkribblHeader } from '../components/SkribblHeader.jsx';
 import { SkribblBingoCard } from '../components/SkribblBingoCard.jsx';
@@ -13,6 +13,7 @@ import { CharacterAvatar } from '../components/CharacterAvatar.jsx';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { sounds } from '../services/soundEffects.js';
 import { poki } from '../services/pokiService.js';
+import './room-layout.css';
 
 export function RoomPage() {
   const { roomCode } = useParams();
@@ -49,6 +50,41 @@ export function RoomPage() {
     return () => media.removeEventListener('change', update);
   }, []); // 'card' | 'players' | 'chat'
   const hasPromptedCustomizeRef = useRef(false);
+  const copiedTimeoutRef = useRef(null);
+  const readMessagesRef = useRef(new Set());
+  const chatRoomRef = useRef(null);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const cardViewButtonRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(copiedTimeoutRef.current), []);
+
+  // Count new player messages, not the system's game-event history. Opening
+  // chat marks those messages read; a full buffer does not break the badge.
+  useEffect(() => {
+    const messages = roomState?.chatMessages || [];
+    const currentRoom = roomState?.roomCode;
+    if (chatRoomRef.current !== currentRoom || desktop || mobileTab === 'chat') {
+      chatRoomRef.current = currentRoom;
+      readMessagesRef.current = new Set(messages.map(message => message.id));
+      setUnreadChat(0);
+      return;
+    }
+    setUnreadChat(messages.filter(message => !message.isSystem && !readMessagesRef.current.has(message.id)).length);
+  }, [roomState?.chatMessages, roomState?.roomCode, desktop, mobileTab]);
+
+  useEffect(() => {
+    if (roomState?.status !== ROOM_STATUS.PLAYING) return;
+    setMobileTab('card');
+    // Starting from a scrolled lobby must not leave the first card rows above
+    // the viewport. This runs only on round/status transitions, never calls.
+    const frame = requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    return () => cancelAnimationFrame(frame);
+  }, [roomState?.roundId, roomState?.status]);
+
+  const returnToCard = () => {
+    setMobileTab('card');
+    cardViewButtonRef.current?.focus();
+  };
 
   useEffect(() => {
     if (roomCode && connected && !joinFailed) {
@@ -99,7 +135,8 @@ export function RoomPage() {
       await navigator.clipboard.writeText(url);
       setShareNotice('');
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimeoutRef.current);
+      copiedTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setShareNotice(`Copy unavailable. Share this invite: ${url}`);
     }
@@ -110,8 +147,8 @@ export function RoomPage() {
     const currentCode = roomCode || roomState?.roomCode;
     const url = `${window.location.origin}/room/${currentCode}`;
     const shareData = {
-      title: `Bingo.io - Join Room #${currentCode}`,
-      text: `🎮 Join my live 5x5 Bingo room #${currentCode} on Bingo.io! Tap to play:`,
+      title: `TryBingo - Join Room #${currentCode}`,
+      text: `🎮 Join my live 5x5 Bingo room #${currentCode} on TryBingo! Tap to play:`,
       url,
     };
 
@@ -131,7 +168,7 @@ export function RoomPage() {
     sounds.playPop();
     const currentCode = roomCode || roomState?.roomCode;
     const url = `${window.location.origin}/room/${currentCode}`;
-    const text = `🎮 Join my live 5x5 Bingo room *#${currentCode}* on Bingo.io! Tap to play with me: ${url}`;
+    const text = `🎮 Join my live 5x5 Bingo room *#${currentCode}* on TryBingo! Tap to play with me: ${url}`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
@@ -161,15 +198,15 @@ export function RoomPage() {
 
   if (!roomState) {
     return (
-      <main className="min-h-screen flex flex-col items-center justify-center p-4 text-white">
+      <main className="room-joining min-h-screen flex flex-col items-center justify-center p-4 text-white">
         <div className="text-center space-y-3.5 bg-white rounded-3xl border-4 border-[#0b2c4d] shadow-[0_8px_0_#08233d] p-7 sm:p-8 text-[#0b2c4d] max-w-sm w-full animate-pop">
           <div className="text-5xl animate-bounce">🎯</div>
           <h1 className="text-2xl font-black">
-            {error ? 'Room Notice' : `Joining Room ${roomCode}...`}
+            {error || joinFailed ? 'Unable to join this room' : `Joining Room ${roomCode}...`}
           </h1>
           <p className="text-slate-500 font-bold text-xs">
             {!connected
-              ? '⚡ Waking up game server... (first load may take ~30s)'
+              ? 'Connecting to the game server. The first connection can take about 30 seconds.'
               : error
               ? 'Could not connect to this room.'
               : 'Getting your 1–25 card ready!'}
@@ -178,6 +215,11 @@ export function RoomPage() {
             <div className="bg-rose-50 text-rose-700 font-black text-xs p-2.5 rounded-xl border border-rose-200">
               {error}
             </div>
+          )}
+          {(error || joinFailed) && connected && (
+            <button type="button" onClick={() => setJoinFailed(false)} className="room-retry-button">
+              Try joining again
+            </button>
           )}
           <button
             onClick={() => {
@@ -209,23 +251,25 @@ export function RoomPage() {
       {/* skribbl.io Top Bar Header */}
       <SkribblHeader />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full p-2 sm:p-4">
+      <main className="room-main flex-1 max-w-7xl mx-auto w-full p-2 sm:p-4">
         {(!connected || error) && <div role="status" className="bg-amber-50 text-amber-900 p-2 rounded-xl text-center text-sm mb-3">{!connected ? "Reconnecting… your game is saved for 45 seconds." : error}</div>}
         {isLobby ? (
           /* ==================== SKRIBBL LOBBY VIEW ==================== */
-          <div className="bingo-lobby max-w-2xl mx-auto space-y-4 animate-pop my-auto pt-6">
-            <div className="lobby-panel bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-4 sm:p-8 text-center text-[#0b2c4d]">
+          <div className="bingo-lobby room-lobby-layout max-w-2xl mx-auto space-y-4 animate-pop my-auto pt-6">
+            <div className="lobby-panel lobby-invite bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-4 sm:p-8 text-center text-[#0b2c4d]">
               <div className="inline-block bg-sky-100 text-[#0369a1] font-black text-xs uppercase px-3 py-1 rounded-full border border-sky-300 mb-2">
-                🎮 BINGO.IO GAME LOBBY
+                ROOM LOBBY
               </div>
               <h1 className="text-2xl sm:text-4xl font-black mt-1 mb-3 text-[#072847]">
-                Waiting for Players
+                {readyPlayers >= 2 ? 'Ready for a round?' : 'Invite your friends'}
               </h1>
+
+              <p className="lobby-next-step">{roomState.isHost ? 'Share the code, or add a bot to start playing.' : 'You’re in! The host will start your round.'}</p>
 
               {/* Big Room Code Box */}
               <div
-                className="inline-flex items-center space-x-3 bg-white border-3 border-[#0b2c4d] px-3 sm:px-6 py-2.5 rounded-2xl mb-4 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06),0_3px_0_#072847] cursor-pointer hover:border-[#0084ff] transition-colors relative"
-                title="Click to copy invite link"
+                className="lobby-code inline-flex items-center space-x-3 bg-white border-3 border-[#0b2c4d] px-3 sm:px-6 py-2.5 rounded-2xl mb-4 shadow-[inset_0_2px_4px_rgba(0,0,0,0.06),0_3px_0_#072847] cursor-pointer hover:border-[#0084ff] transition-colors relative"
+                aria-label="Room invitation code"
               >
                 <span className="text-xs font-black uppercase text-slate-500">Room Code:</span>
                 <span className="font-mono text-2xl sm:text-3xl font-black text-[#0369a1] tracking-wider">
@@ -280,7 +324,7 @@ export function RoomPage() {
             </div>
 
             {/* Players in Lobby Grid */}
-            <div className="lobby-panel bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-5 sm:p-6">
+            <div className="lobby-panel lobby-players bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200 mb-4 px-1">
                 <span className="font-black text-sm text-[#072847] tracking-wide flex items-center space-x-1.5">
                   <span>👥 Players</span>
@@ -308,6 +352,10 @@ export function RoomPage() {
                   return (
                     <div
                       key={p.sessionToken}
+                      role={isMe ? 'button' : undefined}
+                      tabIndex={isMe ? 0 : undefined}
+                      aria-label={isMe ? `Customize ${p.name}, your player profile` : undefined}
+                      onKeyDown={isMe ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); sounds.playPop(); setShowCustomizeModal(true); } } : undefined}
                       onClick={isMe ? () => { sounds.playPop(); setShowCustomizeModal(true); } : undefined}
                       className={`lobby-player flex flex-col items-center p-3 rounded-2xl border-3 transition-all ${
                         isMe
@@ -381,7 +429,7 @@ export function RoomPage() {
             </div>
 
             {/* Quick Lobby Reactions */}
-            <div className="pt-2">
+            <div className="lobby-reactions pt-2">
               <EmojiReactionTray />
             </div>
           </div>
@@ -398,6 +446,8 @@ export function RoomPage() {
               >
                 <button
                   type="button"
+                  ref={cardViewButtonRef}
+                  aria-controls="room-card-view"
                   aria-pressed={mobileTab === 'card'} onClick={() => setMobileTab('card')}
                   className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
                     mobileTab === 'card'
@@ -409,6 +459,7 @@ export function RoomPage() {
                 </button>
                 <button
                   type="button"
+                  aria-controls="room-players-view"
                   aria-pressed={mobileTab === 'players'} onClick={() => setMobileTab('players')}
                   className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
                     mobileTab === 'players'
@@ -423,6 +474,7 @@ export function RoomPage() {
                 </button>
                 <button
                   type="button"
+                  aria-controls="room-chat-view"
                   aria-pressed={mobileTab === 'chat'} onClick={() => setMobileTab('chat')}
                   className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center space-x-1 ${
                     mobileTab === 'chat'
@@ -431,23 +483,29 @@ export function RoomPage() {
                   }`}
                 >
                   <span>💬 Chat</span>
-                  {roomState.chatMessages?.length > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  {unreadChat > 0 && (
+                    <span className="room-unread-badge" aria-label={`${unreadChat} unread messages`}>{unreadChat > 9 ? '9+' : unreadChat}</span>
                   )}
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-4 items-start justify-center relative z-10">
+            {!desktop && mobileTab !== 'card' && (
+              <div className="room-panel-return">
+                <button type="button" onClick={returnToCard}><ArrowLeft size={18} aria-hidden="true" /> Back to card</button>
+                <span role="status">{!connected ? 'Reconnecting…' : isGameOver ? 'Round complete' : roomState.isSpectator ? 'Watching this round' : isMyTurn ? 'Your turn to call' : currentCalled ? `Last call: ${currentCalled}` : `${turnPlayerName}’s turn`}</span>
+              </div>
+            )}
+            <div className="room-columns flex flex-col lg:flex-row gap-4 items-start justify-center relative z-10">
               {/* Left Column: skribbl Player Table */}
-              <div className={`w-full lg:w-72 flex-shrink-0 ${mobileTab === 'players' ? 'block' : 'hidden lg:block'}`}>
+              <div id="room-players-view" className={`room-players-panel w-full lg:w-72 flex-shrink-0 ${mobileTab === 'players' ? 'block' : 'hidden lg:block'}`}>
                 {(desktop || mobileTab === "players") && <SkribblPlayerList players={roomState.players} status={roomState.status} winnerSessionToken={roomState.winner?.sessionToken} turnPlayerSessionToken={roomState.turnPlayerSessionToken} sessionToken={sessionToken} winStreak={stats.winStreak} />}
               </div>
 
               {/* Middle Column: Central Game Board & Action Banner */}
-              <div className={`game-center flex-1 w-full max-w-lg flex flex-col items-center space-y-3 ${mobileTab === 'card' ? 'flex' : 'hidden lg:flex'}`}>
+              <div id="room-card-view" className={`game-center flex-1 w-full max-w-lg flex flex-col items-center space-y-3 ${mobileTab === 'card' ? 'flex' : 'hidden lg:flex'}`}>
                 {/* Turn Callout Banner */}
-                <div className="w-full text-center">
+                <div className={`room-turn-guidance w-full text-center ${!isGameOver && !roomState.isSpectator && roomState.status !== ROOM_STATUS.PAUSED && roomState.calledNumbers.length < 25 && roomState.turnPlayerSessionToken && (isMyTurn || !currentCalled) ? 'room-turn-guidance--repeat' : ''}`}>
                   {isGameOver ? (
                     <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2">
                       <span>🏆</span>
@@ -554,7 +612,7 @@ export function RoomPage() {
               </div>
 
               {/* Right Column: skribbl Chat & Called Numbers */}
-              <div className={`w-full lg:w-80 flex-shrink-0 ${mobileTab === 'chat' ? 'block' : 'hidden lg:block'}`}>
+              <div id="room-chat-view" className={`room-chat-panel w-full lg:w-80 flex-shrink-0 ${mobileTab === 'chat' ? 'block' : 'hidden lg:block'}`}>
                 <SkribblChat visible={desktop || mobileTab === "chat"} messages={roomState.chatMessages} calledNumbers={roomState.calledNumbers} connected={connected} sendChatMessage={sendChatMessage} sendReaction={sendReaction} />
               </div>
             </div>

@@ -4,68 +4,58 @@ import { Home, RefreshCw } from 'lucide-react';
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, online: typeof navigator === 'undefined' || navigator.onLine };
+    this.headingRef = React.createRef();
   }
 
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error, errorInfo) {
-    console.error('Bingo.io Error caught by boundary:', error, errorInfo);
+  componentDidMount() {
+    window.addEventListener('online', this.handleConnection);
+    window.addEventListener('offline', this.handleConnection);
   }
 
-  handleReload = () => {
-    window.location.reload();
-  };
+  componentWillUnmount() {
+    window.removeEventListener('online', this.handleConnection);
+    window.removeEventListener('offline', this.handleConnection);
+  }
 
-  handleGoHome = () => {
-    window.location.href = '/';
-  };
+  componentDidCatch(error, errorInfo) {
+    console.error('TryBingo render error:', error, errorInfo);
+    this.headingRef.current?.focus();
+  }
+
+  handleConnection = () => this.setState({ online: navigator.onLine });
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div
-          className="min-h-screen flex flex-col items-center justify-center p-4 text-white"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="error-boundary-title"
-        >
-          <div className="text-center space-y-4 bg-white rounded-3xl border-4 border-[#0b2c4d] shadow-[0_8px_0_#08233d] p-7 sm:p-8 text-[#0b2c4d] max-w-sm w-full animate-pop">
-            <div className="text-5xl animate-bounce">⚡</div>
-            <h2 id="error-boundary-title" className="text-2xl font-black">Something went wrong</h2>
-            <p className="text-slate-500 font-bold text-xs">
-              Don't worry, your game state is safe. Let's get you back in action!
-            </p>
-            {this.state.error && (
-              <div className="bg-rose-50 text-rose-700 font-mono text-[11px] p-2 rounded-xl border border-rose-200 text-left overflow-auto max-h-24 break-words">
-                {this.state.error.message || String(this.state.error)}
-              </div>
-            )}
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="button"
-                onClick={this.handleReload}
-                className="w-full skribbl-btn-green py-2.5 rounded-2xl text-sm flex items-center justify-center space-x-1.5 cursor-pointer"
-              >
-                <RefreshCw className="w-4 h-4" />
-                <span>Reload Page</span>
-              </button>
-              <button
-                type="button"
-                onClick={this.handleGoHome}
-                className="w-full skribbl-btn-blue py-2.5 rounded-2xl text-sm flex items-center justify-center space-x-1.5 cursor-pointer"
-              >
-                <Home className="w-4 h-4" />
-                <span>Return to Home</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
+    if (!this.state.hasError) return this.props.children;
 
-    return this.props.children;
+    const chunkError = /dynamically imported module|loading (?:css )?chunk|module script|failed to fetch/i.test(this.state.error?.message || '');
+    const title = !this.state.online ? 'You’re offline' : chunkError ? 'This page couldn’t load' : 'Let’s get you back to Bingo';
+    const description = !this.state.online
+      ? 'Check your internet connection, then reload this page.'
+      : chunkError
+        ? 'A connection problem or a recent update may have interrupted loading. Reload to try the latest version.'
+        : 'The page ran into a problem. Reload to try again, or return home.';
+    return (
+      <main className="min-h-[100dvh] flex items-center justify-center p-4 text-[#0b2c4d]">
+        <section className="w-full max-w-sm rounded-3xl bg-white p-6 sm:p-8 shadow-lg" aria-labelledby="error-boundary-title" aria-describedby="error-boundary-description">
+          <p className="text-xs font-bold uppercase tracking-widest text-sky-700">TryBingo</p>
+          <h1 id="error-boundary-title" ref={this.headingRef} tabIndex={-1} className="mt-3 text-2xl font-bold">{title}</h1>
+          <p id="error-boundary-description" role="status" className="mt-3 text-sm leading-relaxed text-slate-600">{description}</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">If you were in a room, reloading will attempt to reconnect. The room must still be available.</p>
+          <div className="mt-6 flex flex-col gap-3">
+            <button type="button" onClick={() => window.location.reload()} className="min-h-12 rounded-xl bg-[#0b2c4d] px-4 font-bold text-white flex items-center justify-center gap-2">
+              <RefreshCw size={18} aria-hidden="true" />Reload page
+            </button>
+            <a href="/" className="min-h-12 rounded-xl border border-slate-300 px-4 font-bold flex items-center justify-center gap-2">
+              <Home size={18} aria-hidden="true" />Back to home
+            </a>
+          </div>
+        </section>
+      </main>
+    );
   }
 }
