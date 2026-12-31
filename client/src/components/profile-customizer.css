@@ -44,3 +44,9 @@
   .profile-dialog__header { padding-top: 10px; padding-bottom: 8px; }
   .profile-dialog__footer { padding-top: 8px; padding-bottom: 10px; }
 }
+.profile-dialog { background:rgba(18,12,32,.82); }
+.profile-dialog__panel { background:#fffcf1; color:#241b3f; border:2px solid #241b3f; box-shadow:0 6px 0 #171125,0 10px 0 #9b7ee4; }
+.profile-dialog__header,.profile-dialog__footer { border-color:#ded0ef; }
+.profile-dialog__footer { background:#fff8e9; }
+.profile-dialog__close,.avatar-customizer__colors { background:#eee5ff; border-color:#d4c3e8; }
+.profile-dialog__panel .profile-dialog__save { background:#b8f1d3; border:2px solid #245a43; color:#173e2e; box-shadow:0 2px 0 #245a43; text-shadow:none; }

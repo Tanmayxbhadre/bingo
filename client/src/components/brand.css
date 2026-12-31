@@ -1,0 +1,12 @@
+.trybingo-brand { display:inline-flex; align-items:center; gap:8px; font-weight:900; line-height:1; white-space:nowrap; letter-spacing:-.045em; color:#fff8eb; vertical-align:middle; user-select:none; }
+.trybingo-brand-mark { flex-shrink:0; width:36px; height:36px; }
+.trybingo-brand-word { font-size:24px; }
+.trybingo-brand-word > span { color:#ffdc70; }
+.trybingo-brand-word > i { color:#ff7895; font-style:normal; }
+.trybingo-brand--small { gap:5px; }
+.trybingo-brand--small .trybingo-brand-mark { width:25px; height:25px; }
+.trybingo-brand--small .trybingo-brand-word { font-size:18px; }
+@media(max-width:380px) { .trybingo-brand--small .trybingo-brand-word { font-size:15px; } .trybingo-brand--small .trybingo-brand-mark { width:21px;height:21px; } }
+.trybingo-brand--on-light { color:#241b3f; }
+.trybingo-brand--on-light .trybingo-brand-word > span { color:#5d4291; }
+.trybingo-brand--on-light .trybingo-brand-word > i { color:#a84262; }

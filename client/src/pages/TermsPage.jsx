@@ -19,7 +19,7 @@ export function TermsPage() {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Game</span>
           </button>
-          <SkribblLogo size="small" />
+          <SkribblLogo size="small" tone="dark" />
         </div>
 
         <div className="flex items-center space-x-2 text-sky-600">

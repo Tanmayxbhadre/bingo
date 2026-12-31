@@ -410,7 +410,7 @@ export function RoomPage() {
                   <button
                     onClick={handleStartGame}
                     disabled={isStarting || !connected || readyPlayers < 2}
-                    className="skribbl-btn-green min-h-12 py-3.5 px-8 rounded-2xl text-xl inline-flex items-center space-x-2 tracking-wide cursor-pointer"
+                    className="room-start skribbl-btn-green min-h-12 py-3.5 px-8 rounded-2xl text-xl inline-flex items-center space-x-2 tracking-wide cursor-pointer"
                   >
                     <Play className="w-5 h-5 fill-white" />
                     <span>{isStarting ? 'Starting...' : readyPlayers < 2 ? 'Add a player to start' : 'Start Game!'}</span>
@@ -420,7 +420,7 @@ export function RoomPage() {
                     <button
                       onClick={handleAddBot}
                       disabled={isAddingBot || !connected}
-                      className="bg-purple-600 hover:bg-purple-700 text-white font-black py-3 px-6 rounded-2xl text-base inline-flex items-center space-x-2 border-3 border-[#0b2c4d] shadow-[0_5px_0_#072847] active:translate-y-1 active:shadow-[0_1px_0_#072847] cursor-pointer transition-all"
+                      className="room-add-bot bg-purple-600 hover:bg-purple-700 text-white font-black py-3 px-6 rounded-2xl text-base inline-flex items-center space-x-2 border-3 border-[#0b2c4d] shadow-[0_5px_0_#072847] active:translate-y-1 active:shadow-[0_1px_0_#072847] cursor-pointer transition-all"
                       title="Add an AI bot to fill an empty player slot"
                     >
                       <Bot className="w-5 h-5 text-yellow-300" />
@@ -581,13 +581,13 @@ export function RoomPage() {
 
                 {/* Mobile Opponent Quick Matchup HUD (Fills empty mobile space with valuable game context) */}
                 {!roomState.isSpectator && opponents.length > 0 && (
-                  <div className="w-full flex lg:hidden items-center justify-between bg-white/95 backdrop-blur-sm border-2 border-[#0b2c4d] rounded-2xl px-3 py-1.5 shadow-[0_3px_0_#072847]">
+                  <div className="room-matchup w-full flex lg:hidden items-center justify-between bg-white/95 border-2 border-[#0b2c4d] rounded-2xl px-3 py-1.5 shadow-[0_3px_0_#072847]">
                     {/* You */}
                     <div className="flex items-center space-x-1.5 min-w-0">
                       <CharacterAvatar id={me?.avatar} color={me?.color || '#55b338'} size={28} />
                       <div className="truncate">
                         <div className="font-black text-[#072847] text-[11px] truncate">{me?.name || 'You'}</div>
-                        <div className="text-[10px] font-black text-emerald-600">⭐ {roomState.myCompletedCount || 0} {roomState.myCompletedCount === 1 ? 'line' : 'lines'}</div>
+                        <div className="text-[10px] font-black text-emerald-800">⭐ {roomState.myCompletedCount || 0} {roomState.myCompletedCount === 1 ? 'line' : 'lines'}</div>
                       </div>
                     </div>
 

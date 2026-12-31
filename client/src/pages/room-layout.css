@@ -97,3 +97,37 @@
 .room-watch li { display:flex; gap:12px; justify-content:space-between; padding:8px 0; border-bottom:1px solid #dbe6ef; font-size:.85rem; }
 .room-watch li span { min-width:0; overflow-wrap:anywhere; }
 .room-watch li strong { flex-shrink:0; }
+
+/* Same playful ticket-paper styling from invite through the match. Keep the
+   geometry and mobile board position unchanged from the tested playtest. */
+.room-page .lobby-panel { background:#fffcf1; background-image:none; border:2px solid #241b3f; box-shadow:0 5px 0 #171125,0 8px 0 #9b7ee4; border-radius:24px; }
+.room-page .lobby-invite h1 { color:#241b3f; letter-spacing:-.03em; }
+.room-page .lobby-code { background:#f0e5ff; border-color:#514075; box-shadow:0 3px 0 #514075; }
+.room-page .lobby-code > span:nth-child(2) { color:#41316c; }
+.room-page .lobby-actions .room-start { background:#b8f1d3; color:#203e31; text-shadow:none; border:2px solid #241b3f; box-shadow:0 3px 0 #171125; font-size:18px; }
+.room-page .lobby-actions .room-start svg { fill:#203e31; }
+.room-page .lobby-actions .room-add-bot { background:#e8dcff; color:#402c66; border:2px solid #241b3f; box-shadow:0 3px 0 #171125; }
+.room-page .lobby-actions .room-add-bot svg { color:#402c66; }
+.room-page .lobby-actions button:disabled { opacity:.65; cursor:not-allowed; }
+.room-page .lobby-player { border-color:#d4c6e8; background:#f4effb; }
+.room-page .lobby-player[role="button"] { border-color:#8f71c8; background:#e8dcff; }
+.room-page .mobile-views > div { background:#261c40; border-color:#8b79ad; box-shadow:none; }
+.room-page .mobile-views button[aria-pressed="true"] { background:#ffdc70; background-image:none; color:#241b3f; border-color:#9c6a19; box-shadow:none; }
+.room-page .room-turn-guidance > div { animation:none; box-shadow:0 2px 0 #171125; border-width:2px; }
+.room-page .room-matchup { background:#fffcf1; border-color:#241b3f; box-shadow:0 3px 0 #171125; }
+.room-watch { background:#fffcf1; border-color:#241b3f; }
+.room-watch__call { background:#e8dcff; }
+@media(max-width:639px) {
+ .room-page .lobby-actions { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); width:100%; gap:10px; }
+ .room-page .lobby-actions > button { justify-content:center; padding:10px 8px; line-height:1.15; font-size:14px; text-align:center; min-height:52px; }
+ .room-page .lobby-actions > :only-child { grid-column:1/-1; }
+}
+
+/* The three-column breakpoint must shrink the board and sidebar together,
+   rather than forcing the chat beyond a narrow desktop/tablet viewport. */
+@media(min-width:1024px) {
+  .room-page .room-players-panel { flex:0 0 clamp(190px,21vw,288px); min-width:0; }
+  .room-page .room-chat-panel { flex:0 0 clamp(216px,24vw,320px); min-width:0; }
+  .room-page .room-chat-panel .bingo-chat { width:100%; }
+  .room-page .game-center { min-width:0; }
+}

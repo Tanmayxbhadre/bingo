@@ -244,6 +244,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
           return (
             <div
               key={item.letter}
+              data-complete={isComplete}
               className={`relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl border-3 border-[#0b2c4d] flex items-center justify-center text-xl sm:text-2xl font-black transition-all transform ${
                 isComplete
                   ? `bg-gradient-to-b ${item.bgActive} text-white shadow-[0_4px_0_#072847] scale-105 -translate-y-1 animate-pop`

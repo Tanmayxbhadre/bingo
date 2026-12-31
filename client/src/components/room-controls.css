@@ -56,3 +56,41 @@
 .bingo-room-header__pause{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;min-height:44px;min-width:44px;padding:6px 9px;border:1px solid #72a6c8;border-radius:8px;background:#07436d;color:#fff;font-size:12px;cursor:pointer;}
 .bingo-room-header__pause:disabled{opacity:.6;cursor:wait;}
 .bingo-room-header__status:has(.bingo-room-header__pause){flex-wrap:wrap;gap:6px 10px;}
+
+/* Match-night scoreboard: clear state colors, compact chrome. */
+.bingo-room-header { background:#261c40; border-color:#171125; }
+.bingo-room-header__code,.bingo-room-header__icon,.bingo-room-header__pause { background:#42315f; border-color:#8b79ad; }
+.bingo-room-header__code strong { color:#ffdc70; }
+.bingo-room-header__code-label { color:#e5dafb; }
+.bingo-room-header__leave { background:#873d59; border-color:#dc9bb3; }
+.bingo-room-header__status { background:#443362; color:#fff7e8; }
+.bingo-room-header__status.is-your-turn { background:#b8f1d3; color:#173e2e; }
+.bingo-room-header__status.is-your-turn .is-urgent { color:#8b301c; }
+.bingo-room-header__status.is-your-turn .bingo-room-header__pause { background:#245a43; border-color:#245a43; }
+.bingo-room-header__clock { border-left:1px solid currentColor; padding-left:9px; }
+.bingo-room-header__brand { max-width:none; }
+.bingo-players { background:#fffcf1; border-color:#241b3f; box-shadow:0 4px 0 #171125; color:#241b3f; }
+.bingo-players__heading { border-color:#d5c8e7; }
+.bingo-players__heading h2 span { background:#e8dcff; }
+.bingo-player { background:#fff; border-color:#d6cde4; }
+.bingo-player.is-me { background:#f1eaff; border-color:#b198e3; }
+.bingo-player.is-turn { background:#dff8e9; border-color:#31865d; }
+.bingo-player.is-winner { background:#fff0b9; border-color:#a86d19; }
+.bingo-player__you { background:#563c8d; }
+.bingo-player__segments .is-complete { background:#ffdc70; border-color:#966218; }
+@media(hover:hover) and (pointer:fine) {
+ .bingo-room-header__code:hover,.bingo-room-header__icon:hover,.bingo-room-header__pause:hover { background:#5b4782; }
+ .bingo-room-header__leave:hover { background:#a94a6e; }
+}
+@media(min-width:560px) and (max-width:1023px) and (max-height:500px) and (orientation:landscape) {
+ .bingo-room-header { padding:5px 10px; }
+ .bingo-room-header__inner { flex-wrap:nowrap; gap:6px; }
+ .bingo-room-header__brand .trybingo-brand-word { display:none; }
+ .bingo-room-header__brand .trybingo-brand-mark { width:25px;height:25px; }
+ .bingo-room-header__code { padding:6px 7px; }
+ .bingo-room-header__code-label,.bingo-room-header__pause span { display:none; }
+ .bingo-room-header__actions { order:2; margin-left:0; }
+ .bingo-room-header__status { flex:1; flex-basis:auto; padding:2px 6px; font-size:11px; gap:6px; }
+ .bingo-room-header__status:has(.bingo-room-header__pause) { flex-wrap:nowrap; gap:6px; }
+ .bingo-room-header__clock { padding-left:5px; }
+}

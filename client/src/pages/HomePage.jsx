@@ -9,6 +9,7 @@ import { PlayerStatsCard } from '../components/PlayerStatsCard.jsx';
 import { AVATARS, SKRIBBL_COLORS } from '@shared/constants/gameConstants.js';
 import { useDialog } from '../components/useDialog.js';
 import { sounds } from '../services/soundEffects.js';
+import gameNightArt from '../assets/game-night.svg';
 import './HomePage.css';
 
 export function HomePage() {
@@ -221,10 +222,10 @@ export function HomePage() {
   return (
     <div className="home-page relative z-10 text-slate-800">
       <header className="home-toolbar" aria-label="Game controls">
-        <span className="home-brand-name">trybingo.me</span>
+        <SkribblLogo />
         <div className="home-toolbar-actions">
           <button type="button" onClick={() => setShowRulesModal(true)} className="home-tool" aria-label="How to Play">
-            <HelpCircle size={18} aria-hidden="true" /><span>How to play</span>
+            <HelpCircle size={18} aria-hidden="true" /><span>Rules</span>
           </button>
           <button type="button" onClick={toggleSound} className="home-tool home-sound" aria-label={isMuted ? 'Unmute sound' : 'Mute sound'} aria-pressed={!isMuted} title={isMuted ? 'Unmute sound (M)' : 'Mute sound (M)'}>
             {isMuted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
@@ -235,10 +236,13 @@ export function HomePage() {
 
       <main className="home-main" aria-labelledby="home-title">
         <section className="home-intro">
-          <div className="home-logo"><SkribblLogo size="large" /></div>
-          <h1 id="home-title">A little competition.<br /><span>A lot of fun.</span></h1>
-          <p className="home-tagline">A 5×5 Bingo game for your next game night.<br className="home-desktop-break" /> Bring friends, or warm up solo.</p>
-          <p className="home-free-note">Free to play · No download needed</p>
+          <div className="home-hero-copy">
+            <p className="home-eyebrow"><span aria-hidden="true">✦</span> YOUR GAME NIGHT STARTS HERE</p>
+            <h1 id="home-title">Call it.<br />Stamp it.<br /><span>Make it Bingo.</span></h1>
+            <p className="home-tagline">Five lines to win. Challenge your friends or warm up against BingoBot.</p>
+            <p className="home-free-note">Free to play · No download needed</p>
+          </div>
+          <img className="home-hero-art" src={gameNightArt} alt="" width="460" height="324" decoding="async" />
           <ol className="home-steps" aria-label="Bingo in three steps">
             <li><span aria-hidden="true">1</span><div><strong>Call a number</strong><small>Take turns choosing from 1–25.</small></div></li>
             <li><span aria-hidden="true">2</span><div><strong>Stamp your card</strong><small>Tap a called number to mark it.</small></div></li>

@@ -508,3 +508,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus
   outline: 3px solid #0284c7;
   outline-offset: 3px;
 }
+
+/* One static game-night palette, matching home, room and the PWA shell. */
+body { background:#30244e; background-image:radial-gradient(ellipse at 18% 0%,#554080 0%,transparent 66%); }
+.playful-background { background:radial-gradient(circle,#ede2ff18 1.5px,transparent 1.5px); background-size:29px 29px; }

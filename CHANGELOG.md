@@ -1,5 +1,12 @@
 # Changelog
 
+## Game-night visual redesign (2026-12-31)
+
+- Introduced a cohesive violet, warm ivory, gold and mint identity with original static Bingo artwork and a compact TryBingo wordmark.
+- Refined phone and desktop home, private-room lobby, live board states, player list, chat, profile customizer and result screen.
+- Fixed sidebar overflow near the desktop breakpoint and shortened the landscape room toolbar while keeping 44px minimum card taps.
+- Kept server-authoritative gameplay, explicit focus and reduced-motion support; added a single earned-line stamp animation. Updated the PWA cache for the new theme.
+
 ## Mobile UX and playtest refinements (2026-12-25)
 
 - Rebuilt mobile home, room, board, profile, chat and result screens with clear touch controls, lighter effects, and accessible focus/connection states.

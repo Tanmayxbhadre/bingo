@@ -65,3 +65,33 @@
   line-height: 1.4;
   text-align: center;
 }
+
+/* A tactile ticket, with each cell state distinct in color AND text/icon. */
+.bingo-board-shell .bingo-board-frame {
+  background:#fffcf1;
+  background-image:none;
+  border-color:#241b3f;
+  box-shadow:0 4px 0 #171125,0 7px 0 #9b7ee4;
+}
+.bingo-board-shell .bingo-board-cell { color:#241b3f; background:#fff; border-color:#a69abf; box-shadow:0 2px 0 #d0c4e0; }
+.bingo-board-shell .bingo-cell--ready { background:#e8f9ee; border-color:#438665; box-shadow:0 2px 0 #82b99a; }
+.bingo-board-shell .bingo-cell--waiting { background:#f6f0ff; border-color:#b6a6cf; }
+.bingo-board-shell .bingo-cell--marked { background:#dcd0f2; border-color:#9782bf; color:#433267; box-shadow:none; }
+.bingo-board-shell .bingo-cell--winning { background:#ffdf79; border-color:#946215; color:#432e12; box-shadow:none; }
+.bingo-board-shell .bingo-cell--latest,.bingo-board-shell .bingo-cell--missed { background:#ffe6ad; border-color:#9c5719; color:#482b1a; box-shadow:0 2px 0 #ba803d; }
+.bingo-board-shell .bingo-cell--latest { background:#ffd48a; border-color:#a64a23; outline:2px solid #a64a23; outline-offset:-2px; }
+.bingo-board-shell .bingo-cell--pending { background:#dfebff; border-color:#205fbe; outline-color:#205fbe; }
+.bingo-board-shell .bingo-board-progress > div { background:#fff8eb; border-color:#201633; color:#655784!important; opacity:1; box-shadow:0 2px 0 #171125; }
+.bingo-board-shell .bingo-board-progress > div[data-complete="true"] { background:#ffdc70; color:#241b3f!important; border-color:#7d5317; }
+.bingo-board-shell .bingo-board-count { color:#241b3f; background:#fffcf1; }
+.bingo-board-shell .bingo-board-stamp { background:#ffd78e; color:#512c14; box-shadow:0 2px 0 #a15c2c; }
+.bingo-board-shell .bingo-board-stamp .underline { color:#512c14; }
+@media(hover:hover) and (pointer:fine) {
+ .bingo-board-shell .bingo-board-cell:not(:disabled):hover { border-color:#5d4291; background:#efe7ff; }
+ .bingo-board-shell :is(.bingo-cell--latest,.bingo-cell--missed):not(:disabled):hover { background:#ffdb92; border-color:#a64a23; }
+}
+/* A completed line gets a single stamp-in acknowledgement, never an idle loop. */
+@keyframes line-earned { from { transform:scale(.86); } 65% { transform:scale(1.08); } to { transform:scale(1); } }
+@media(prefers-reduced-motion:no-preference) {
+ .bingo-board-shell .bingo-board-progress > div[data-complete="true"] { animation:line-earned 180ms ease-out both!important; }
+}

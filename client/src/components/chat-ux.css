@@ -22,3 +22,8 @@
   .bingo-chat button, .bingo-emoji-tray button { transition:none!important; transform:none!important; }
   .bingo-floating-reaction { animation:none!important; }
 }
+.room-page .bingo-chat { background:#fffcf1; background-image:none; border:2px solid #241b3f; border-radius:22px; box-shadow:0 4px 0 #171125; }
+.room-page .bingo-chat > div:first-child { background:#f1eaff; border-color:#ded0f3; box-shadow:none; }
+.room-page .bingo-emoji-tray-scroll { background:#fffcf1; border:2px solid #241b3f; box-shadow:0 3px 0 #171125; }
+.room-page .bingo-emoji-tray-scroll button { background:#f1eaff; border-color:#d2c3e5; box-shadow:none; }
+.room-page .bingo-emoji-tray-scroll button:active { background:#ffdc70; border-color:#966218; }
