@@ -288,3 +288,53 @@
   .room-page .bingo-room-header__status:has(.bingo-room-header__pause) { flex-wrap:nowrap; }
   .room-page .bingo-room-header__turn { font-size:11px; }
 }
+
+/* Laptop room: reserve space for the header, ticket summary and mark control.
+   Call history and reactions already have a permanent home in desktop chat. */
+@media (min-width:1024px) {
+  .room-page:has(.room-gameplay) {
+    --ticket-size:clamp(320px,calc(100dvh - 214px),512px);
+    --panel-height:calc(var(--ticket-size) + 64px);
+    position:relative;
+  }
+  .room-page:has(.room-gameplay) .bingo-room-header__status {
+    flex:0 1 auto; margin-inline:auto; padding:3px 12px; border-radius:14px;
+  }
+  .room-page:has(.room-gameplay) .bingo-room-header__actions { margin-left:0; }
+  .room-page .room-main:has(.room-gameplay) { padding-block:14px; }
+  .room-page .room-gameplay { padding:0; }
+  .room-page .room-gameplay .room-columns {
+    display:grid; justify-content:center; gap:clamp(12px,1.35vw,20px);
+    grid-template-columns:minmax(210px,288px) minmax(0,var(--ticket-size)) minmax(240px,320px);
+  }
+  .room-page .room-gameplay .game-center { gap:0; }
+  .room-gameplay .room-players-panel, .room-gameplay .room-chat-panel { width:100%; min-width:0; }
+  .room-gameplay .game-center > .game-board-block { margin-top:0; }
+  .room-gameplay .room-turn-guidance--repeat,
+  .room-gameplay .room-turn-guidance:has(.animate-pulse),
+  .room-gameplay .bingo-board-count {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; padding:0; margin:0;
+  }
+  .room-gameplay .ticket-history, .room-gameplay .bingo-board-progress,
+  .room-gameplay .game-center > div:has(> .bingo-emoji-tray),
+  .room-gameplay .bingo-board-stamp + .bingo-board-mark-reminder { display:none; }
+  .room-gameplay .ticket-top { padding:7px 12px; min-height:56px; }
+  .room-gameplay .ticket-title { gap:0; }
+  .room-gameplay .ticket-title span { font-variant-numeric:tabular-nums; }
+  .room-gameplay .bingo-board-shell .bingo-board-frame { padding:9px; }
+  .room-gameplay .bingo-board-frame > svg { padding:9px; }
+  .room-gameplay .bingo-board-shell .bingo-board-number { font-size:clamp(24px,4dvh,34px); }
+  .room-gameplay .bingo-board-shell .bingo-board-mark-label { font-size:11px; bottom:3px; }
+  .room-gameplay .bingo-board-shell .bingo-board-mark-reminder { font-size:13px; padding:6px 10px; }
+  .room-gameplay .bingo-players { max-height:var(--panel-height); overflow-y:auto; scrollbar-gutter:stable; }
+  .room-gameplay .bingo-players .bingo-player.is-turn { background:#e4f7eb; border-color:#76bb95; }
+  .room-gameplay .bingo-player__segments span { height:10px; line-height:9px; font-size:9px; }
+  .room-page .room-gameplay .bingo-chat { height:var(--panel-height); padding:12px; border-radius:20px; }
+  .room-gameplay .bingo-chat .bingo-chat-log { flex:1 1 0; min-height:48px; max-height:none; }
+  .room-gameplay .bingo-chat-reactions { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; padding:0; }
+  .room-gameplay .bingo-chat-reactions button { width:100%; height:36px; font-size:17px; border:0; background:#f2effc; }
+  .room-gameplay .bingo-chat-reactions button:hover { background:#e1dafc; }
+  .room-gameplay .bingo-chat-form button { background:#4936b9; border:0; box-shadow:none; }
+  .room-gameplay .bingo-chat-form input { border:1px solid #c9c5de; }
+  .room-gameplay .bingo-chat-form input::placeholder { color:#686782; font-weight:500; }
+}
