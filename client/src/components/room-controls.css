@@ -94,3 +94,14 @@
  .bingo-room-header__status:has(.bingo-room-header__pause) { flex-wrap:nowrap; gap:6px; }
  .bingo-room-header__clock { padding-left:5px; }
 }
+/* Keep the header a compact, dark control strip against the light play area. */
+.bingo-room-header {background:#20234b;border:0;padding-top:max(8px,env(safe-area-inset-top))}
+.bingo-room-header__code,.bingo-room-header__icon,.bingo-room-header__pause {background:#353568;border-color:#7774a7}
+.bingo-room-header__code strong {color:#d9f66e}
+.bingo-room-header__status {background:#353568}
+.bingo-room-header__status.is-your-turn {background:#d9f66e;color:#243710}
+.bingo-room-header__leave {background:#873d59;border-color:#c68ca3}
+.bingo-room-header__status:has(.bingo-room-header__pause) {min-height:44px}
+.bingo-players__heading h2 span {background:#e6dfff}
+.bingo-player.is-me {background:#eeebff;border-color:#b4a4e5}
+.bingo-player__segments .is-complete {background:#d9f66e;border-color:#98b742}

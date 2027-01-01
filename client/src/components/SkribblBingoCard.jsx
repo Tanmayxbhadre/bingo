@@ -79,7 +79,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
     { letter: 'O', color: '#a855f7', shadow: '#7e22ce', bgActive: 'from-[#c084fc] to-[#9333ea]' },
   ];
 
-  const hasCurrentCalledToMark = !isGameOver && currentCalledNumber && !card.find((c) => c.number === currentCalledNumber)?.marked;
+  const hasCurrentCalledToMark = !isGameOver && card.some(c => c.number === currentCalledNumber && !c.marked);
   const unmarkedCalledCount = card.filter(cell => calledSet.has(cell.number) && !cell.marked).length;
 
   return (
@@ -101,6 +101,15 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
           : 'Waiting for round to begin.'}
       </div>
 
+      <div className="ticket-top">
+        <div className="ticket-title">
+          <strong>Your card</strong>
+          <span>{card.filter(cell => cell.marked).length}/25 marked · {Math.min(completedCount, 5)}/5 lines</span>
+        </div>
+        <div className="ticket-latest" aria-label={calledNumbers.length ? `Latest call: ${calledNumbers.at(-1)}` : 'Waiting for first call'}>
+          <span>Last call</span><strong>{calledNumbers.at(-1) ?? '—'}</strong>
+        </div>
+      </div>
       {/* 5x5 Drawing Canvas Card */}
       <div className="bingo-board-frame relative w-full bg-gradient-to-b from-white via-white to-sky-50/70 rounded-3xl sm:rounded-[36px] border-3 sm:border-4 border-[#0b2c4d] shadow-[0_8px_0_#072847,0_16px_32px_rgba(7,43,77,0.25)] p-1 sm:p-4 touch-manipulation">
         {/* Bold, Clean Red Strikethrough Guide Lines */}
@@ -216,6 +225,10 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
         </div>
       </div>
 
+      <div className="ticket-history" aria-label="Recent called numbers">
+        <span>Recent calls</span>
+        <div>{calledNumbers.length ? calledNumbers.slice(-5).reverse().map((number, index) => <span key={number} className={index === 0 ? 'is-latest' : ''}>{number}</span>) : <small>None yet</small>}</div>
+      </div>
       {/* Opponent Calling Helper Alert Banner */}
       {canPlay && !isGameOver && !isMyTurn && currentCalledNumber && hasCurrentCalledToMark && (
         <button
@@ -227,13 +240,13 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
           className="bingo-board-stamp mt-2.5 inline-flex items-center space-x-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-[0_3px_0_#9f1239] active:translate-y-0.5 transition-all cursor-pointer animate-pulse"
         >
           <span>👉</span>
-          <span>Tap to Stamp <span className="underline font-black text-yellow-200">[{currentCalledNumber}]</span> on your card!</span>
+          <span>Mark {currentCalledNumber} now</span>
         </button>
       )}
 
       {canPlay && !isGameOver && unmarkedCalledCount > 0 && (
         <p className="bingo-board-mark-reminder" role="status">
-          {unmarkedCalledCount} called {unmarkedCalledCount === 1 ? 'number' : 'numbers'} to mark · tap the highlighted cells
+          {unmarkedCalledCount} called {unmarkedCalledCount === 1 ? 'number' : 'numbers'} left to mark · tap gold cells
         </p>
       )}
 

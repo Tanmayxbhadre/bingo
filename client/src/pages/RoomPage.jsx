@@ -249,6 +249,7 @@ export function RoomPage() {
   const turnPlayerName = roomState.turnPlayerName || 'Opponent';
   const callerName = roomState.players?.find(p => p.sessionToken === roomState.currentCallerSessionToken)?.name || 'A player';
   const currentCalled = !isGameOver ? roomState.currentCalledNumber : null;
+  const needsCurrentMark = roomState.myCard?.some(cell => cell.number === currentCalled && !cell.marked);
   const watchCalled = roomState.calledNumbers.at(-1);
   const me = roomState.players?.find((p) => p.sessionToken === sessionToken);
   const opponents = roomState.players?.filter((p) => p.sessionToken !== sessionToken && !p.isSpectator) || [];
@@ -336,7 +337,7 @@ export function RoomPage() {
                 <span className="font-black text-sm text-[#072847] tracking-wide flex items-center space-x-1.5">
                   <span>👥 Players</span>
                   <span className="bg-sky-100 text-[#0369a1] text-xs px-2 py-0.5 rounded-full border border-sky-300">
-                    {roomState.playerCount}
+                    {roomState.playerCount}/{roomState.maxPlayers || 8}
                   </span>
                 </span>
                 <button
@@ -413,7 +414,7 @@ export function RoomPage() {
                     className="room-start skribbl-btn-green min-h-12 py-3.5 px-8 rounded-2xl text-xl inline-flex items-center space-x-2 tracking-wide cursor-pointer"
                   >
                     <Play className="w-5 h-5 fill-white" />
-                    <span>{isStarting ? 'Starting...' : readyPlayers < 2 ? 'Add a player to start' : 'Start Game!'}</span>
+                    <span>{isStarting ? 'Starting...' : readyPlayers < 2 ? 'Need 2 players' : 'Start game'}</span>
                   </button>
 
                   {roomState.playerCount < (roomState.maxPlayers || 8) && (
@@ -424,7 +425,7 @@ export function RoomPage() {
                       title="Add an AI bot to fill an empty player slot"
                     >
                       <Bot className="w-5 h-5 text-yellow-300" />
-                      <span>{isAddingBot ? 'Adding Bot...' : '+ Add Bot 🤖'}</span>
+                      <span>{isAddingBot ? 'Adding Bot...' : 'Add bot'}</span>
                     </button>
                   )}
                 </>
@@ -539,7 +540,7 @@ export function RoomPage() {
                   ) : currentCalled ? (
                     <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
                       <span>👉</span>
-                      <span>{callerName} called [{currentCalled}]! Tap it on your card to stamp ✕!</span>
+                      <span>{callerName} called {currentCalled}. {needsCurrentMark ? 'Tap the gold cell to mark it.' : 'Waiting for the next call.'}</span>
                     </div>
                   ) : (
                     <div className="bg-white/95 text-[#072847] border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2">

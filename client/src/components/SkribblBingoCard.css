@@ -95,3 +95,36 @@
 @media(prefers-reduced-motion:no-preference) {
  .bingo-board-shell .bingo-board-progress > div[data-complete="true"] { animation:line-earned 180ms ease-out both!important; }
 }
+
+/* Ticket HUD keeps the most useful match facts next to the grid. */
+.ticket-top {display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:10px 12px;margin-bottom:8px;background:#fffdf8;color:#20234b;border:1px solid #d9d2ea;border-radius:14px}
+.ticket-title {min-width:0;display:grid;gap:2px}
+.ticket-title strong {font-size:16px;line-height:1.2;font-weight:850}
+.ticket-title span {font-size:12px;color:#555477;font-weight:650}
+.ticket-latest {display:flex;align-items:center;gap:7px;flex-shrink:0;font-size:11px;font-weight:700}
+.ticket-latest strong {display:grid;place-items:center;min-width:36px;height:36px;border-radius:10px;background:#d9f66e;color:#20234b;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}
+.ticket-history {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:9px;font-size:12px;color:#20234b;font-weight:750}
+.ticket-history > div {display:flex;align-items:center;gap:4px}
+.ticket-history > div > span {width:27px;height:27px;display:grid;place-items:center;border:1px solid #d9d2ea;background:white;border-radius:8px;font-variant-numeric:tabular-nums}
+.ticket-history > div > span.is-latest {background:#d9f66e;border-color:#92ad2d}
+.ticket-history small {font-size:12px;font-weight:500;color:#555477}
+.bingo-board-shell .bingo-board-frame {background:#fffdf8;border:1px solid #c9c5de;box-shadow:0 3px 0 #d2c9ef;border-radius:18px}
+.bingo-board-shell .bingo-board-cell {color:#20234b;border-color:#c9c5de;background:#fff;box-shadow:0 2px 0 #d6d0e7}
+.bingo-board-shell .bingo-cell--waiting {background:#f0edfa;color:#5b5675}
+.bingo-board-shell .bingo-cell--ready {background:#e4f7eb;border-color:#76bb95;color:#164c3f;box-shadow:0 2px 0 #76bb95}
+.bingo-board-shell .bingo-cell--marked {background:#ded8ff;border-color:#ac9ee7;color:#3d2d83;box-shadow:none}
+.bingo-board-shell .bingo-cell--winning {background:#d9f66e;border-color:#98b742;color:#243710;box-shadow:none}
+.bingo-board-shell .bingo-cell--latest,.bingo-board-shell .bingo-cell--missed {background:#ffe09b;border-color:#ba7330;color:#58350e;box-shadow:0 2px 0 #ba7330}
+.bingo-board-shell .bingo-cell--pending {background:#dbeafe;border-color:#2563a9;outline-color:#2563a9}
+.bingo-board-shell .bingo-board-progress > div {background:#fff;border-color:#d1cbea;color:#655784!important;box-shadow:0 2px 0 #d1cbea}
+.bingo-board-shell .bingo-board-progress > div[data-complete="true"] {background:#d9f66e;color:#243710!important;border-color:#98b742;box-shadow:0 2px 0 #98b742}
+.bingo-board-shell .bingo-board-count {background:transparent;color:#20234b}
+.bingo-board-shell .bingo-board-stamp {background:#ffe09b;color:#58350e;box-shadow:none;border:1px solid #ba7330;justify-content:center;width:100%}
+@media(max-width:639px) {
+ .ticket-top {padding:6px 9px;margin-bottom:6px}
+ .ticket-title strong {font-size:14px}
+ .ticket-title span {font-size:11px}
+ .ticket-latest strong {height:31px;min-width:31px;font-size:17px}
+ .ticket-history {margin-top:8px}
+ .bingo-board-shell .bingo-board-progress {margin-top:9px}
+}

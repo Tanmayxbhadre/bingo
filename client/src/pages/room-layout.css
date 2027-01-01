@@ -131,3 +131,47 @@
   .room-page .room-chat-panel .bingo-chat { width:100%; }
   .room-page .game-center { min-width:0; }
 }
+
+/* Bright canvas and high-contrast game states; retain the shared room engine. */
+.room-page {background:#f4f2ff;color:#20234b}
+.room-page .lobby-panel,.room-page .room-matchup,.room-page .room-watch {background:#fffdf8;border:1px solid #d9d2ea;box-shadow:0 3px 0 #ddd5ef;border-radius:20px}
+.room-page .lobby-code {background:#eeebff;border:1px dashed #a89bd8;box-shadow:none}
+.room-page .lobby-code > span:nth-child(2) {color:#4936b9}
+.room-page .lobby-actions .room-start {background:#4936b9;color:white;border:1px solid #38268d;box-shadow:0 3px 0 #2d207e;min-height:52px}
+.room-page .lobby-actions .room-start svg {fill:white}
+.room-page .lobby-actions .room-add-bot {background:#d9f66e;color:#20234b;border:1px solid #98b742;box-shadow:0 3px 0 #b7d456;min-height:52px}
+.room-page .lobby-player {background:#f7f5ff;border:1px solid #d9d2ea}
+.room-page .lobby-player[role="button"] {background:#eeebff;border-color:#aa96e3}
+.room-page .mobile-views > div {background:#e5e0f7;border:1px solid #d1cbea;border-radius:14px}
+.room-page .mobile-views button {color:#4b4373;border:0;box-shadow:none}
+.room-page .mobile-views button[aria-pressed="true"] {background:#4936b9;color:white;border:0}
+.room-page .room-panel-return span {color:#4b4373}
+.room-page .room-panel-return button {border:1px solid #d1cbea;color:#4936b9}
+.room-page .room-turn-guidance > div {border:0;box-shadow:none}
+.room-page .bingo-players,.room-page .bingo-chat {background:#fffdf8;border:1px solid #d9d2ea;box-shadow:0 3px 0 #ddd5ef}
+.room-page .bingo-emoji-tray-scroll {background:#fffdf8;border:1px solid #d9d2ea;box-shadow:none}
+@media(min-width:1024px) {
+ .room-page .room-main {padding-top:22px}
+ .room-page .room-columns {gap:18px}
+}
+@media(max-width:639px) {
+ .room-page .room-gameplay {padding:0}
+ .room-page .mobile-views {position:sticky;top:0;z-index:25;background:#f4f2ff;padding-block:5px;margin-bottom:4px}
+ .room-page .room-columns {gap:8px}
+ .room-page .game-center {gap:8px}
+ .room-page .room-turn-guidance > div {min-height:36px;padding:6px 9px;font-size:12px}
+ .room-page .lobby-roster {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .room-page .lobby-player {display:flex;flex-direction:column;text-align:center;align-items:center;padding:8px;min-height:94px}
+ .room-page .lobby-player > span {align-self:center}
+ .room-page .lobby-player > div:last-child {align-self:center;justify-content:center}
+}
+@media(max-width:360px) {
+ .room-page .lobby-roster {grid-template-columns:1fr}
+ .room-page .lobby-player {display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;text-align:left;min-height:62px}
+ .room-page .lobby-player > span,.room-page .lobby-player > div:last-child {justify-self:start;align-self:center}
+}
+@media(min-width:560px) and (max-width:1023px) and (max-height:500px) and (orientation:landscape) {
+ .room-page .mobile-views {background:transparent}
+ .room-page .game-board-block .ticket-top {padding:5px 8px}
+ .room-page .game-board-block .ticket-history {margin-top:5px}
+}

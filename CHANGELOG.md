@@ -1,5 +1,12 @@
 # Changelog
 
+## Play-first interface (2027-01-01)
+
+- Rebuilt the homepage with a compact illustrated intro, stronger play actions, visible rules below the controls, and responsive cards.
+- Introduced a light match canvas with accessible game-state colors, a visible latest-call and marked-count HUD, and a recent-call strip on the board.
+- Improved mobile room navigation, lobby player density, room capacity information, and actionable marking guidance.
+- Retained the existing server-authoritative 1–25 manual-call/mark gameplay and five-line win condition. No new runtime dependencies.
+
 ## Game-night visual redesign (2026-12-31)
 
 - Introduced a cohesive violet, warm ivory, gold and mint identity with original static Bingo artwork and a compact TryBingo wordmark.

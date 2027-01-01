@@ -237,21 +237,16 @@ export function HomePage() {
       <main className="home-main" aria-labelledby="home-title">
         <section className="home-intro">
           <div className="home-hero-copy">
-            <p className="home-eyebrow"><span aria-hidden="true">✦</span> YOUR GAME NIGHT STARTS HERE</p>
-            <h1 id="home-title">Call it.<br />Stamp it.<br /><span>Make it Bingo.</span></h1>
-            <p className="home-tagline">Five lines to win. Challenge your friends or warm up against BingoBot.</p>
-            <p className="home-free-note">Free to play · No download needed</p>
+            <h1 id="home-title">Five lines.<br /><span>One winner.</span></h1>
+            <p className="home-tagline">Play 5×5 Bingo with friends or challenge BingoBot.</p>
+            <p className="home-free-note">Free to play · No sign-up</p>
           </div>
           <img className="home-hero-art" src={gameNightArt} alt="" width="460" height="324" decoding="async" />
-          <ol className="home-steps" aria-label="Bingo in three steps">
-            <li><span aria-hidden="true">1</span><div><strong>Call a number</strong><small>Take turns choosing from 1–25.</small></div></li>
-            <li><span aria-hidden="true">2</span><div><strong>Stamp your card</strong><small>Tap a called number to mark it.</small></div></li>
-            <li><span aria-hidden="true">3</span><div><strong>Complete five lines</strong><small>Rows, columns and diagonals count.</small></div></li>
-          </ol>
         </section>
 
+
         <section className="home-play-panel" aria-label="Start playing">
-          <div className="home-panel-heading"><h2>Let’s play.</h2><span className={connected ? 'home-connection is-ready' : 'home-connection'}><i aria-hidden="true" />{connected ? 'Connected' : 'Connecting'}</span></div>
+          <div className="home-panel-heading"><h2>Choose how to play</h2><span className={connected ? 'home-connection is-ready' : 'home-connection'}><i aria-hidden="true" />{connected ? 'Connected' : 'Connecting'}</span></div>
           {(error || requestError) && <div role="alert" className="home-error"><p>{requestError || error}</p><button type="button" onClick={() => { clearError(); setRequestError(''); }}>Dismiss</button></div>}
           {!connected && <p className="home-connection-note" role="status">Connecting to the game server. Your first visit may take a little longer.</p>}
           <div className="home-profile-row">
@@ -267,27 +262,32 @@ export function HomePage() {
           {showCustomization && <div id="home-character-customization" className="home-customizer"><SkribblAvatarCustomizer avatarIndex={currentAvatarIdx} avatarColor={currentColor} onChangeAvatar={handleAvatarChange} onChangeColor={handleColorChange} onRandomize={handleRandomize} /></div>}
 
           <button type="button" className="home-action home-action-primary" disabled={isLoading} onClick={() => { setIsPublic(false); setShowCreateModal(true); }}>
-            <Users size={24} aria-hidden="true" /><span><strong>Create a room</strong><small>Invite friends with your room code</small></span><ArrowRight size={21} aria-hidden="true" />
+            <Users size={24} aria-hidden="true" /><span><strong>Create a room</strong><small>Invite friends with a room code</small></span><ArrowRight size={21} aria-hidden="true" />
           </button>
           <button type="button" className="home-action home-action-solo" onClick={handlePlayVsBot} disabled={isLoading || !connected} aria-busy={pendingAction === 'solo'}>
-            <Bot size={24} aria-hidden="true" /><span><strong>{pendingAction === 'solo' ? 'Starting practice…' : 'Solo practice'}</strong><small>Play a round against BingoBot</small></span><ArrowRight size={21} aria-hidden="true" />
+            <Bot size={24} aria-hidden="true" /><span><strong>{pendingAction === 'solo' ? 'Starting practice…' : 'Play vs. BingoBot'}</strong><small>Practice against a bot</small></span><ArrowRight size={21} aria-hidden="true" />
           </button>
 
           <form onSubmit={(event) => { event.preventDefault(); handleJoinSubmit(); }} className="home-join-form" aria-busy={pendingAction === 'join'}>
-            <label htmlFor="join-room-code">Got a room code?</label>
+            <label htmlFor="join-room-code">Join a friend</label>
             <div className="home-join-row">
-              <input type="text" id="join-room-code" value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} enterKeyHint="go" placeholder="ROOM CODE" maxLength={6} aria-describedby="room-code-hint" />
+              <input type="text" id="join-room-code" value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} enterKeyHint="go" placeholder="6-character code" maxLength={6} aria-describedby="room-code-hint" />
               <button type="submit" disabled={joinCode.trim().length !== 6 || isLoading || !connected}>{pendingAction === 'join' ? 'Joining…' : 'Join'}<ArrowRight size={18} aria-hidden="true" /></button>
             </div>
             <span id="room-code-hint" className="sr-only">Enter the six-character code shared by your friend.</span>
           </form>
           <div className="home-public-actions">
-            <button type="button" onClick={handleQuickPlay} disabled={isLoading || !connected} aria-busy={pendingAction === 'public'}><Globe size={17} aria-hidden="true" />{pendingAction === 'public' ? 'Finding a room…' : 'Quick public game'}</button>
+            <button type="button" onClick={handleQuickPlay} disabled={isLoading || !connected} aria-busy={pendingAction === 'public'}><Globe size={17} aria-hidden="true" />{pendingAction === 'public' ? 'Finding a room…' : 'Find a public game'}</button>
             <button type="button" onClick={() => { fetchPublicRooms(); setShowPublicModal(true); }} disabled={isLoading || !connected}>Browse rooms <span>({publicRooms.length})</span></button>
           </div>
-          <p className="home-public-hint">Public play joins a waiting room or opens one for others.</p>
           <details className="home-stats"><summary>Your player stats</summary><p className="home-stats-note">Saved on this browser · Includes solo practice</p><PlayerStatsCard /></details>
         </section>
+
+        <ol className="home-steps" aria-label="Bingo in three steps">
+            <li><span aria-hidden="true">1</span><div><strong>Call a number</strong><small>Take turns choosing from 1–25.</small></div></li>
+            <li><span aria-hidden="true">2</span><div><strong>Stamp your card</strong><small>Tap a called number to mark it.</small></div></li>
+            <li><span aria-hidden="true">3</span><div><strong>Complete five lines</strong><small>Rows, columns and diagonals count.</small></div></li>
+          </ol>
 
         {/* Rules Guide Modal */}
         {showRulesModal && (
