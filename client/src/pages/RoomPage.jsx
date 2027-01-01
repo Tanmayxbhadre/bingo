@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Play, Copy, Check, Share2, Crown, Home, Palette, Pencil, Bot, ArrowLeft } from 'lucide-react';
+import { Play, Copy, Check, Share2, Crown, Home, Palette, Pencil, Bot, ArrowLeft, Grid3X3, Eye, Users, MessageCircle, Hourglass, Zap, Hand, Star } from 'lucide-react';
 import { useGame } from '../context/GameContext.jsx';
 import { SkribblHeader } from '../components/SkribblHeader.jsx';
 import { SkribblBingoCard } from '../components/SkribblBingoCard.jsx';
@@ -13,6 +13,7 @@ import { CharacterAvatar } from '../components/CharacterAvatar.jsx';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { sounds } from '../services/soundEffects.js';
 import { poki } from '../services/pokiService.js';
+import { useCardBounce } from './useCardBounce.js';
 import './room-layout.css';
 
 export function RoomPage() {
@@ -49,6 +50,8 @@ export function RoomPage() {
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, []); // 'card' | 'players' | 'chat'
+  useCardBounce(Boolean(roomState && !desktop && mobileTab === 'card' &&
+    roomState.status === ROOM_STATUS.PLAYING && !roomState.isSpectator && !roomState.winner));
   const hasPromptedCustomizeRef = useRef(false);
   const copiedTimeoutRef = useRef(null);
   const readMessagesRef = useRef(new Set());
@@ -206,7 +209,7 @@ export function RoomPage() {
     return (
       <main className="room-joining min-h-screen flex flex-col items-center justify-center p-4 text-white">
         <div className="text-center space-y-3.5 bg-white rounded-3xl border-4 border-[#0b2c4d] shadow-[0_8px_0_#08233d] p-7 sm:p-8 text-[#0b2c4d] max-w-sm w-full animate-pop">
-          <div className="text-5xl animate-bounce">🎯</div>
+          <div className="text-5xl animate-bounce"><Grid3X3 size={40} className="mx-auto" aria-hidden="true" /></div>
           <h1 className="text-2xl font-black">
             {error || joinFailed ? 'Unable to join this room' : `Joining Room ${roomCode}...`}
           </h1>
@@ -321,7 +324,7 @@ export function RoomPage() {
                   className="bg-[#25D366] hover:bg-[#20bd5a] text-[#064e3b] min-h-11 px-3.5 py-2 rounded-xl text-xs font-black flex items-center space-x-1.5 cursor-pointer border-2 border-[#128C7E] shadow-[0_2.5px_0_#075e54] active:translate-y-0.5 transition-all"
                   title="Invite friends on WhatsApp"
                 >
-                  <span>💬</span>
+                  <MessageCircle size={16} aria-hidden="true" />
                   <span>WhatsApp</span>
                 </button>
 
@@ -335,7 +338,7 @@ export function RoomPage() {
             <div className="lobby-panel lobby-players bg-gradient-to-b from-white via-white to-sky-50/50 rounded-[32px] border-4 border-[#0b2c4d] shadow-[0_10px_0_#072847,0_20px_35px_rgba(7,43,77,0.3)] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200 mb-4 px-1">
                 <span className="font-black text-sm text-[#072847] tracking-wide flex items-center space-x-1.5">
-                  <span>👥 Players</span>
+                  <span><Users aria-hidden="true" size={16} className="inline" /> Players</span>
                   <span className="bg-sky-100 text-[#0369a1] text-xs px-2 py-0.5 rounded-full border border-sky-300">
                     {roomState.playerCount}/{roomState.maxPlayers || 8}
                   </span>
@@ -431,7 +434,7 @@ export function RoomPage() {
                 </>
               ) : (
                 <div className="bg-[#072b4d] text-white font-extrabold text-sm py-3 px-6 rounded-2xl border-2 border-white/20 inline-block animate-pulse">
-                  ⏳ Waiting for the room host to start the game...
+                  <Hourglass className="inline" size={15} aria-hidden="true" /> Waiting for the room host to start the game...
                 </div>
               )}
             </div>
@@ -463,7 +466,7 @@ export function RoomPage() {
                       : 'text-white hover:bg-white/10'
                   }`}
                 >
-                  {roomState.isSpectator ? '👀 Watch' : '🎯 Card'}
+                  {roomState.isSpectator ? <> <Eye size={16} aria-hidden="true" className="inline" /> Watch</> : <><Grid3X3 size={16} aria-hidden="true" className="inline" /> Card</>}
                 </button>
                 <button
                   type="button"
@@ -475,7 +478,7 @@ export function RoomPage() {
                       : 'text-white hover:bg-white/10'
                   }`}
                 >
-                  <span>👥 Players</span>
+                  <span><Users aria-hidden="true" size={16} className="inline" /> Players</span>
                   <span className="text-[10px] bg-black/20 px-1.5 py-0.2 rounded-full font-black">
                     {roomState.playerCount}
                   </span>
@@ -490,7 +493,7 @@ export function RoomPage() {
                       : 'text-white hover:bg-white/10'
                   }`}
                 >
-                  <span>💬 Chat</span>
+                  <span><MessageCircle aria-hidden="true" size={16} className="inline" /> Chat</span>
                   {unreadChat > 0 && (
                     <span className="room-unread-badge" aria-label={`${unreadChat} unread messages`}>{unreadChat > 9 ? '9+' : unreadChat}</span>
                   )}
@@ -534,17 +537,17 @@ export function RoomPage() {
                     <div className="bg-white/95 text-[#072847] rounded-2xl p-3 text-sm font-bold">Waiting for players to reconnect.</div>
                   ) : isMyTurn ? (
                     <div className="bg-gradient-to-r from-emerald-700 via-green-800 to-emerald-700 text-white border-3 border-[#072847] shadow-[0_4px_0_#072847,0_8px_16px_rgba(34,197,94,0.3)] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
-                      <span>⚡</span>
+                      <Zap size={16} aria-hidden="true" />
                       <span>Your turn! Tap an uncalled number.</span>
                     </div>
                   ) : currentCalled ? (
                     <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-yellow-950 border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2 animate-pulse">
-                      <span>👉</span>
+                      <Hand size={16} aria-hidden="true" />
                       <span>{callerName} called {currentCalled}. {needsCurrentMark ? 'Tap the gold cell to mark it.' : 'Waiting for the next call.'}</span>
                     </div>
                   ) : (
                     <div className="bg-white/95 text-[#072847] border-3 border-[#072847] shadow-[0_4px_0_#072847] py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center space-x-2">
-                      <span>⏳</span>
+                      <span><Hourglass className="inline" size={15} aria-hidden="true" /></span>
                       <span>Waiting for {turnPlayerName} to choose a number...</span>
                     </div>
                   )}
@@ -588,7 +591,7 @@ export function RoomPage() {
                       <CharacterAvatar id={me?.avatar} color={me?.color || '#55b338'} size={28} />
                       <div className="truncate">
                         <div className="font-black text-[#072847] text-[11px] truncate">{me?.name || 'You'}</div>
-                        <div className="text-[10px] font-black text-emerald-800">⭐ {roomState.myCompletedCount || 0} {roomState.myCompletedCount === 1 ? 'line' : 'lines'}</div>
+                        <div className="text-[10px] font-black text-emerald-800"><Star size={12} className="inline" aria-hidden="true" /> {roomState.myCompletedCount || 0} {roomState.myCompletedCount === 1 ? 'line' : 'lines'}</div>
                       </div>
                     </div>
 
@@ -613,7 +616,7 @@ export function RoomPage() {
                             <CharacterAvatar id={opp.avatar} color={opp.color || '#0084ff'} size={24} />
                             <div className="truncate max-w-[64px]">
                               <div className="font-extrabold text-[#072847] text-[10px] truncate">{opp.name}</div>
-                              <div className="text-[9px] font-black text-amber-700">⭐ {opp.completedCount || 0} {opp.completedCount === 1 ? 'line' : 'lines'}</div>
+                              <div className="text-[9px] font-black text-amber-700"><Star size={12} className="inline" aria-hidden="true" /> {opp.completedCount || 0} {opp.completedCount === 1 ? 'line' : 'lines'}</div>
                             </div>
                           </div>
                         );

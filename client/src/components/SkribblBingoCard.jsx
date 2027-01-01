@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback, memo } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Stamp, Trophy } from 'lucide-react';
 import './SkribblBingoCard.css';
 import { ROOM_STATUS } from '@shared/constants/gameConstants.js';
 import { sounds } from '../services/soundEffects.js';
@@ -239,7 +239,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
           }}
           className="bingo-board-stamp mt-2.5 inline-flex items-center space-x-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-2xl shadow-[0_3px_0_#9f1239] active:translate-y-0.5 transition-all cursor-pointer animate-pulse"
         >
-          <span>👉</span>
+          <Stamp size={16} aria-hidden="true" />
           <span>Mark {currentCalledNumber} now</span>
         </button>
       )}
@@ -284,7 +284,7 @@ export const SkribblBingoCard = memo(function SkribblBingoCard({
 
       {/* Lines Completed Tracker Pill */}
       <div role="status" aria-live="polite" className="bingo-board-count text-[11px] sm:text-xs font-black text-[#072847] mt-2 tracking-wide uppercase flex items-center justify-center space-x-1.5 bg-white/95 px-4 py-1.5 rounded-full border-2 border-[#0b2c4d] shadow-[0_2px_0_#072847]">
-        <span>🏆</span>
+        <Trophy size={15} aria-hidden="true" />
         <span>
           {isGameOver || completedCount >= 5
             ? `${completedCount} ${completedCount === 1 ? 'line' : 'lines'} completed${isGameOver ? ' · Round complete' : ''}`

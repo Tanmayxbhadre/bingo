@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, memo, useMemo } from 'react';
-import { Send, ArrowDown } from 'lucide-react';
+import { Send, ArrowDown, History } from 'lucide-react';
 import { sounds } from '../services/soundEffects.js';
 
 import './chat-ux.css';
@@ -83,7 +83,7 @@ export const SkribblChat = memo(function SkribblChat({ visible = true, calledNum
       <div className="bg-white rounded-2xl p-2.5 border-2 border-slate-200 mb-3 shadow-inner">
         <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 mb-1.5 flex justify-between items-center">
           <span className="flex items-center space-x-1">
-            <span>🎯 Numbers Called</span>
+            <span><History className="inline" size={14} aria-hidden="true" /> Calls</span>
             <span className="bg-sky-100 text-[#0369a1] font-black px-1.5 py-0.2 rounded">
               {calledNumbers.length}/25
             </span>

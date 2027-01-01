@@ -1,8 +1,8 @@
 // Keep mutable HTML fresh on every navigation. Only versioned static assets
 // use cache-first; a new release must not strand returning players on old JS.
-const CACHE_NAME = 'bingo-io-v1.10';
+const CACHE_NAME = 'bingo-io-v1.11';
 const SHELL = '/index.html';
-const ICONS = ['/manifest.json','/icon-192.svg','/icon-512.svg'];
+const ICONS = ['/favicon.svg','/manifest.json','/icon-192.svg','/icon-512.svg'];
 const isHashedAsset = url => url.pathname.startsWith('/assets/');
 const offlineResponse = () => new Response('Bingo needs an internet connection. Reconnect and reload.', {
   status:503, headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}
